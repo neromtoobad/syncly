@@ -1,0 +1,9 @@
+Fonts bundled with the promo templates (copied into each render folder, never fetched at render time).
+All are licensed under the SIL Open Font License 1.1 (https://openfontlicense.org): free to use, embed and
+bundle, including commercially; not to be sold on their own.
+
+- Inter Tight (variable)      InterTight.woff2      (c) The Inter Project Authors
+- JetBrains Mono (variable)   JetBrainsMono.woff2   (c) JetBrains s.r.o.
+- Host Grotesk (variable)     HostGrotesk.woff2     (c) Element Type
+- Geist / Geist Mono          Geist.woff2, GeistMono.woff2   (c) Vercel, in collaboration with basement.studio
+- Instrument Serif            InstrumentSerif-*.ttf (c) Instrument; full text in OFL-InstrumentSerif.txt

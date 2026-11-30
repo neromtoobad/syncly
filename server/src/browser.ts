@@ -129,8 +129,19 @@ export async function reelAudio(file: string, size: [number, number], override?:
   } finally { await s.browser.close(); }
 }
 
-/** Render every frame to an MP4 (H.264, yuv420p), with the score muxed in and loudness-normalised. */
-export async function renderReel(file: string, size: [number, number], out: string, opts: { workers?: number; audio?: Buffer; onProgress?: (done: number, total: number) => void } = {}): Promise<{ frames: number; fps: number; errors: string[] }> {
+/** What a promo page says about its own sound: every visible action's cue (seconds), the payoff frame the music's
+ *  lift should land on, and its transition family. */
+export async function reelCues(file: string, size: [number, number]): Promise<{ cues: { t: number; kind: string; v?: number }[]; payoff?: number; family?: string; seconds: number }> {
+  const s = await openScene(file, size);
+  try {
+    const r = await s.page.evaluate(() => ({ cues: (window as any).__cues ?? [], payoff: (window as any).__payoff, family: (window as any).__family }));
+    return { ...r, seconds: s.total / s.fps };
+  } finally { await s.browser.close(); }
+}
+
+/** Render every frame to an MP4 (H.264, yuv420p), with the score muxed in and loudness-normalised (or, with
+ *  `levelled`, kept as it is: the promo mix is levelled linearly before it gets here). */
+export async function renderReel(file: string, size: [number, number], out: string, opts: { workers?: number; audio?: Buffer; levelled?: boolean; onProgress?: (done: number, total: number) => void } = {}): Promise<{ frames: number; fps: number; errors: string[] }> {
   const probe = await openScene(file, size);
   const { total, fps } = probe;
   await probe.browser.close();
@@ -164,7 +175,7 @@ export async function renderReel(file: string, size: [number, number], out: stri
   const wav = opts.audio ? `${out}.score.wav` : undefined;
   if (wav) writeFileSync(wav, opts.audio!);
   const args = ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list];
-  if (wav) args.push('-i', wav, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest');
+  if (wav) args.push('-i', wav, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', ...(opts.levelled ? [] : ['-af', 'loudnorm=I=-16:TP=-1.5:LRA=11']), '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest');
   else args.push('-c', 'copy');
   args.push('-movflags', '+faststart', out);
   const code = await new Promise<number>((r) => spawn(FFMPEG, args, { stdio: 'ignore' }).on('close', (c) => r(c ?? 1)));

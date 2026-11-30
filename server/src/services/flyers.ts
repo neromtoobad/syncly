@@ -3,6 +3,7 @@
 // Designer writes the copy as JSON (only facts from the form) → designed templates (src/flyer.ts) lay it out and fit
 // every line → headless Chrome renders each size → Auditor looks at every design with a vision model; the copy is
 // revised once if anything is wrong → the PNGs, an A4 PDF, and a zip.
+import { alertOwner, reviewLine, roundsFor } from '../qa.ts';
 import { Job } from '../job.ts';
 import { headsUp, withBrandKit } from '../brandkit.ts';
 import { AISA } from '../sellers.ts';
@@ -89,7 +90,7 @@ export const flyers = {
       const look = async () => {
         const pngs = out.filter((x) => x.name.endsWith('.png') && !x.name.includes('a4'));
         const jpgs: Buffer[] = []; // one at a time, so a busy server doesn't run out of threads
-        for (const p of pngs) jpgs.push(await ffmpeg({ 'in.png': p.buf }, (f, o) => ['-i', f['in.png'], '-vf', 'scale=iw/2:-1', '-q:v', '5', o], 'jpg'));
+        for (const p of pngs) { try { jpgs.push(await ffmpeg({ 'in.png': p.buf }, (f, o) => ['-threads', '1', '-i', f['in.png'], '-vf', 'scale=iw/2:-1', '-q:v', '5', o], 'jpg')); } catch { /* skipped, not fatal */ } }
         job.log('auditor', 'look', `reviewing ${jpgs.length} designs with ${MODELS.vision.split('/')[1]}`);
         return parseJson<{ issues: string[] }>(await llm(job, 'auditor', [
           { role: 'system', content: 'You review flyer designs for a small business (several sizes and two styles of the same flyer). List concrete problems only: text cut off or overlapping, text too small to read on a phone, a spelling mistake, a wrong or missing price, unreadable colour contrast, an empty or broken-looking area, a missing call to action. Reply JSON only: {"issues": [short specific strings]} (empty if it looks professional).' },
@@ -97,8 +98,8 @@ export const flyers = {
         ], 'look at every design', { model: MODELS.vision, maxTokens: 600, json: true, maxUsd: 0.1, dry: () => JSON.stringify({ issues: [] }) }), { issues: [] }).issues ?? [];
       };
       let issues = await look();
-      if (issues.length) {
-        job.log('writer', 'revise', `${issues.length} notes from the review`);
+      for (let round = 1; round <= roundsFor(issues); round++) {
+        job.log('writer', 'revise', `round ${round}: ${issues.length} notes from the review`);
         raw = await write([{ role: 'system', content: SYS }, { role: 'user', content: facts }, { role: 'assistant', content: raw }, { role: 'user', content: `The designer laid this out and the reviewer noted:\n- ${issues.join('\n- ')}\nFix what the words can fix (shorter lines, clearer wording) and return the full JSON only.` }]);
         copy = clean(parseJson(raw, {}));
         out = await make(copy);
@@ -116,12 +117,13 @@ export const flyers = {
         `- All of them in \`flyers.zip\``,
         `## Checks`,
         `- Every line is fitted to its space by the layout, so nothing is cut off; ${kind === 'pricelist' ? `all ${items.length} items and prices are exactly as you wrote them` : 'prices and contact details are exactly as you gave them'}`,
-        `- A vision model looked at every design: ${issues.length ? `notes left: ${issues.join('; ')}` : 'no problems found'}`,
+        reviewLine('Every design', issues),
         `## Changes`,
         `Ask for a revision with what to change: the words, the colour, a different photo, more or fewer items.`,
       ].join('\n\n');
       job.qa = { verdict: issues.length ? 'revise' : 'pass', notes: issues.join(' | ') || `${out.length} files reviewed`, model: `layout rules + ${MODELS.vision}` };
       job.deliverable += headsUp(brandNotes);
+      await alertOwner(job, issues);
       job.status = 'delivered';
     } catch (e: any) {
       job.status = 'failed';

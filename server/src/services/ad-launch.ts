@@ -9,6 +9,7 @@
 // no paid AI video) → the plan (who to show it to, the budget split, when to stop or scale, setup steps)
 // is computed in code from their budget → QA: code checks every number in the copy against the order; an
 // auditor on another model family checks for invented claims; a vision model looks at every creative.
+import { alertOwner, reviewLine } from '../qa.ts';
 import { Job } from '../job.ts';
 import { headsUp, withBrandKit } from '../brandkit.ts';
 import { MODELS } from '../config.ts';
@@ -248,9 +249,12 @@ export const adLaunch = {
       for (const [i, a] of angles.entries()) {
         const prompt = `A vertical 9:16 advertising photograph of ${spec.product} for ${spec.business}, set in ${a.scene}. ${spec.mood}, premium commercial lighting, the product sharp and centred in the middle third, calm space at the top and bottom for text. Photorealistic. No text, no letters, no logos, no watermark.`;
         job.log('illustrator', 'design', `angle ${i + 1} (${a.name}): ${photo ? 'staging their product photo' : 'generating the scene'}`);
-        const key = photo
-          ? await editImage(job, 'illustrator', { prompt: `Keep the product from the photo exactly as it is (shape, colours, packaging, label). ${prompt}`, images: [photo], size: '1024x1792', reason: `stage the product for angle ${i + 1}` })
-          : await image(job, 'illustrator', { prompt, size: '1024x1792', reason: `the scene for angle ${i + 1}` });
+        // one failed image call must not end the job: staged → generated scene → their own photo as it is
+        let key: { buf: Buffer } | undefined;
+        if (photo) key = await editImage(job, 'illustrator', { prompt: `Keep the product from the photo exactly as it is (shape, colours, packaging, label). ${prompt}`, images: [photo], size: '1024x1792', reason: `stage the product for angle ${i + 1}` }).catch((e) => { job.log('illustrator', 'retry', `staging failed (${String(e?.message ?? e).slice(0, 60)}); trying another way`); return undefined; });
+        if (!key && !photo) key = await image(job, 'illustrator', { prompt, size: '1024x1792', reason: `the scene for angle ${i + 1}` }).catch((e) => { job.log('illustrator', 'retry', `the scene didn't generate (${String(e?.message ?? e).slice(0, 60)})`); return undefined; });
+        if (!key && photo) key = { buf: photo };
+        if (!key) key = await image(job, 'illustrator', { prompt, size: '1024x1792', reason: `the scene for angle ${i + 1}, second try` });
         job.files.push({ name: `angle-${i + 1}-clean.png`, content: key.buf });
         staged.push(key.buf);
         job.save();
@@ -303,7 +307,8 @@ export const adLaunch = {
 
       // 8. QA: creatives seen by a vision model, copy re-read by another model family
       const creatives = job.files.filter((f) => /^angle-\d-(feed|story)\.jpg$/.test(f.name));
-      const thumbs = await Promise.all(creatives.map((f) => ffmpeg({ 'x.jpg': f.content as Buffer }, (ff, out) => ['-i', ff['x.jpg'], '-vf', 'scale=432:-1', '-q:v', '5', out], 'jpg')));
+      const thumbs: Buffer[] = []; // one at a time, single-threaded: parallel ffmpegs next to a render ran the server out of threads
+      for (const f of creatives) thumbs.push(await ffmpeg({ 'x.jpg': f.content as Buffer }, (ff, out) => ['-threads', '1', '-i', ff['x.jpg'], '-vf', 'scale=432:-1', '-q:v', '5', out], 'jpg'));
       const looks = [...creatives.map((f, k) => ({ label: f.name, jpg: thumbs[k] })), ...videos.flatMap((x, i) => (x?.stills ?? []).map((jpg, k) => ({ label: `video ${i + 1}, scene ${k + 1}`, jpg })))];
       job.log('auditor', 'look', `${thumbs.length} creatives and every scene of ${videos.filter(Boolean).length} videos with ${MODELS.vision.split('/')[1]}`);
       const v = parseJson<{ issues: string[] }>(await llm(job, 'auditor', [
@@ -379,10 +384,11 @@ export const adLaunch = {
       }
       L.push('## Checks', '',
         `- Every number in the copy was matched against your order; ${issues.filter((x) => /dropped/.test(x)).length ? 'some lines were dropped (below)' : 'none were invented'}. A second AI from a different company re-read the copy for invented claims.`,
-        `- A vision model looked at all ${thumbs.length} creatives and every scene of the videos: ${v.issues?.length ? v.issues.join('; ') : 'no problems found'}.`,
+        reviewLine(`All ${thumbs.length} creatives and every scene of the videos`, v.issues ?? []),
         `- AI photos can bend small details. Check your product looks right before you spend. A revision redoes any creative at no charge.`,
         `- Ads don't guarantee sales. The test is built so that you find out fast, and cheaply, what works.`, '');
-      if (issues.length) L.push(`> QA notes: ${issues.join('; ')}.`, '');
+      const dropped = issues.filter((x) => /dropped/.test(x));
+      if (dropped.length) L.push(`> Lines left out because they weren't in your order: ${dropped.join('; ')}.`, '');
       L.push('Files: the creatives, the videos, `ad-copy.csv` (every line, ready to paste), `ad-tracker.csv` (a 7-day log), and `ad-launch.zip` with everything.');
       job.deliverable = L.join('\n');
       job.deliverable += headsUp(brandNotes);
@@ -402,6 +408,7 @@ export const adLaunch = {
 
       const hard = issues.some((x) => /suspiciously/.test(x));
       job.qa = { verdict: issues.length ? 'revise' : 'pass', notes: issues.join(' | ') || 'creatives, videos and copy checked', model: `rules + ${MODELS.vision} + ${MODELS.auditor}` };
+      if (!hard) await alertOwner(job, issues);
       job.status = hard ? 'failed' : 'delivered';
       if (hard) job.error = `QA failed: ${issues.join('; ')}`;
     } catch (e: any) {

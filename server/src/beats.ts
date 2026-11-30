@@ -81,3 +81,47 @@ export function analyse(file: string, o: { from?: number; seconds?: number } = {
 if (import.meta.url === `file://${process.argv[1]}`) {
   for (const f of process.argv.slice(2)) console.log(JSON.stringify({ file: f.split('/').pop(), ...analyse(f) }));
 }
+
+/** Where the track lifts: bar lines where the next two bars are clearly louder than the two before (a drop, the drums
+ *  coming in, the chorus), strongest first. Measured over the whole track on its beat grid; each lift is then snapped
+ *  to the exact beat where the energy steps up, read on a local grid around it (so tempo drift over a minute or two
+ *  doesn't move it). An ad starts the track at `lift − payoff` so the lift lands on its payoff frame. */
+export function lifts(file: string, o: { bpm: number; firstBeat: number }, maxSeconds = 300): { t: number; ratio: number }[] {
+  const x = decode(file, maxSeconds, 0);
+  const B = 60 / o.bpm, dur = x.length / SR;
+  const beats = Math.floor((dur - o.firstBeat) / B);
+  const e = new Float64Array(beats), lowE = new Float64Array(beats);
+  for (let k = 0; k < beats; k++) {
+    const a = Math.floor((o.firstBeat + k * B) * SR), b = Math.min(x.length, Math.floor((o.firstBeat + (k + 1) * B) * SR));
+    let s = 0, sl = 0, lp = 0;
+    for (let i = a; i < b; i++) { s += x[i] * x[i]; lp += 0.02 * (x[i] - lp); sl += lp * lp; }
+    e[k] = Math.sqrt(s / Math.max(1, b - a)); lowE[k] = Math.sqrt(sl / Math.max(1, b - a));
+  }
+  const typical = [...e].sort((a, b) => a - b)[Math.floor(beats * 0.7)] ?? 0;
+  const mean = (a: Float64Array, i: number, j: number) => { let s = 0; for (let k = i; k < j; k++) s += a[k]; return s / Math.max(1, j - i); };
+  const raw: { k: number; ratio: number }[] = [];
+  for (let k = 8; k + 8 <= beats; k += 4) {
+    const pre = mean(e, k - 8, k), post = mean(e, k, k + 8);
+    const lpre = mean(lowE, k - 8, k), lpost = mean(lowE, k, k + 8);
+    if (post < 0.8 * typical || pre <= 0) continue;
+    const ratio = (post / pre) * Math.sqrt(Math.max(1, lpost / Math.max(1e-9, lpre)));
+    if (ratio >= 1.3) raw.push({ k, ratio });
+  }
+  // keep the strongest lift in any 4-bar stretch
+  const keep = raw.filter((r) => !raw.some((q) => q !== r && Math.abs(q.k - r.k) <= 16 && q.ratio > r.ratio));
+  // snap: the grid beat (within two of the bar line) where the next beat is loudest against the one before, then the
+  // exact attack: the strongest rise of the low band within 70 ms of that beat (the kick that starts the section)
+  return keep.filter((r) => o.firstBeat + r.k * B < 80).map((r) => {
+    let best = r.k, bestS = -Infinity;
+    for (let k = Math.max(2, r.k - 2); k <= Math.min(beats - 2, r.k + 2); k++) { const s = mean(e, k, k + 1) / Math.max(1e-9, mean(e, k - 1, k)); if (s > bestS) { bestS = s; best = k; } }
+    const tb = o.firstBeat + best * B, hop = Math.round(SR * 0.005);
+    let lp = 0, prev = 0, bestT = tb, bestF = 0;
+    const i0 = Math.max(0, Math.floor((tb - 0.12) * SR)), i1 = Math.min(x.length, Math.floor((tb + 0.08) * SR));
+    for (let i = i0; i < i1; i += hop) {
+      let s2 = 0; for (let j = i; j < i + hop && j < x.length; j++) { lp += 0.02 * (x[j] - lp); s2 += lp * lp; }
+      const v = Math.log(1e-9 + s2), flux = v - prev; prev = v;
+      if (i > i0 + 3 * hop && Math.abs(i / SR - tb) <= 0.07 && flux > bestF) { bestF = flux; bestT = i / SR; }
+    }
+    return { t: Math.round(bestT * 1000) / 1000, ratio: Math.round(r.ratio * 100) / 100 };
+  }).sort((a, b) => b.ratio - a.ratio);
+}

@@ -1,154 +1,257 @@
-/* Promo templates. Sizes are in --u (1% of the frame's short side), so one design holds for 1080x1920,
-   1080x1080 and 1920x1080. Text boxes marked data-fit shrink to fit, so nothing overflows. */
+/* Promo templates in the house style: a light paper ground, near-black ink, one accent used sparingly, one display
+   face plus a mono, real photos in plain tiles. No glows, blobs, blurred photo fills, shades or text shadows.
+   Sizes are in --u (1% of the frame's short side), so one design holds for 1080x1920, 1080x1080 and 1920x1080.
+   Text boxes marked data-fit shrink to fit, so nothing overflows. Everything sits inside .F, the safe frame (Reels,
+   TikTok and Status cover the top bar, the bottom fifth and a rail on the right). */
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { overflow: hidden; background: var(--bg); }
-body { font-family: var(--body); color: var(--ink); -webkit-font-smoothing: antialiased; }
-#stage { position: absolute; inset: 0; overflow: hidden; background: var(--bg); }
+html, body { overflow: hidden; background: var(--light); }
+body { font-family: var(--body); color: var(--dark); -webkit-font-smoothing: antialiased; font-weight: 500; }
+#stage { position: absolute; inset: 0; overflow: hidden; background: var(--light); }
 .scene { position: absolute; inset: 0; display: none; }
-.L { position: absolute; inset: 0; overflow: hidden; }
-.wipe { position: absolute; top: 0; bottom: 0; width: calc(var(--u) * 2.2); background: var(--accent); z-index: 5; display: none; }
+.L { position: absolute; inset: 0; overflow: hidden; background: var(--light); color: var(--dark); }
 
-/* words that rise out of their own line */
-.w { display: inline-block; overflow: hidden; vertical-align: bottom; padding-bottom: .06em; margin-bottom: -.06em; }
-.w > span { display: inline-block; will-change: transform; }
+/* the safe frame */
+body { --top: 7%; --bot: 7%; --side: 7%; --rail: 0%; }
+body.landscape { --top: 9%; --bot: 9%; --side: 6%; }
+body.vertical { --top: 13%; --bot: 21%; --side: 7%; --rail: 6%; }
+.F { position: absolute; top: var(--top); bottom: var(--bot); left: var(--side); right: calc(var(--side) + var(--rail)); }
 
-.title, .hl, .st, .brand, .cta-hl, .pb-num { font-family: var(--display); font-weight: 800; letter-spacing: -0.035em; line-height: .98; overflow: hidden; }
-.tag, .eyebrow { display: inline-block; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; font-size: calc(var(--u) * 2.6); white-space: nowrap; overflow: hidden; max-width: 100%; }
+/* type */
+.w { display: inline-block; will-change: transform, filter, opacity; transform-origin: 50% 70%; }
+.acc { color: var(--accent); }
+.serif .acc { font-family: var(--accentFace); font-style: italic; font-weight: 400; letter-spacing: -0.01em; }
+.hl, .title, .st, .brand, .cta-hl, .pb-num { font-family: var(--display); font-weight: var(--dw); letter-spacing: -0.04em; line-height: .94; }
+.serif .hl, .serif .title, .serif .st, .serif .brand, .serif .cta-hl, .serif .pb-num { letter-spacing: -0.02em; line-height: .96; }
+.kicker { font-family: var(--mono); font-weight: 500; text-transform: uppercase; letter-spacing: .13em; font-size: calc(var(--u) * 2.8); line-height: 1.2; white-space: nowrap; overflow: hidden; max-width: 100%; }
+.kicker .dot { display: inline-block; width: .62em; height: .62em; border-radius: 50%; background: var(--fill); margin-right: .7em; vertical-align: .05em; }
+.tagb { display: inline-block; justify-self: start; align-self: start; background: var(--fill); color: var(--onAccent); font-family: var(--body); font-weight: 600; font-size: calc(var(--u) * 3.5); line-height: 1; padding: .42em .62em .46em; border-radius: calc(var(--u) * .9); white-space: nowrap; max-width: 100%; overflow: hidden; transform-origin: 0 50%; }
+.tx { width: 100%; }
 
-.blob { position: absolute; border-radius: 50%; filter: blur(calc(var(--u) * 1)); opacity: .9; }
+/* photos: a plain tile, the photo covering it; product cut-outs stand on the paper with one soft contact shadow */
+.tile { position: absolute; overflow: hidden; border-radius: calc(var(--u) * 2.2); background: color-mix(in srgb, var(--dark) 6%, var(--light)); }
+.tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 50%; will-change: transform; }
+.tile.cut { background: transparent; overflow: visible; border-radius: 0; }
+.tile.cut img { object-fit: contain; filter: drop-shadow(0 calc(var(--u) * 1) calc(var(--u) * 1.4) rgba(0, 0, 0, .14)); }
+.ring { position: absolute; inset: calc(var(--u) * -1.2); border: calc(var(--u) * .56) solid var(--fill); border-radius: calc(var(--u) * 3.2); pointer-events: none; opacity: 0; }
+.tile.cut .ring { inset: 2%; }
 
-/* ---- hook: one big question or promise on the brand colour ---- */
-.hook { background: var(--accent); color: var(--dark); display: grid; place-items: center; }
-.hook.dark { background: var(--dark); color: var(--light); }
-.hook .b1 { width: calc(var(--u) * 70); height: calc(var(--u) * 70); right: calc(var(--u) * -18); top: calc(var(--u) * -22); background: rgba(255, 255, 255, .22); }
-.hook .b2 { width: calc(var(--u) * 46); height: calc(var(--u) * 46); left: calc(var(--u) * -12); bottom: calc(var(--u) * -14); background: rgba(0, 0, 0, .10); }
-.hook-in { position: relative; width: 84%; display: grid; gap: calc(var(--u) * 3); }
-.hook .eyebrow { color: inherit; opacity: .8; }
-.hook .hl { font-size: calc(var(--u) * 15); height: calc(var(--u) * 52); display: flex; flex-direction: column; justify-content: center; }
-.landscape .hook .hl { font-size: calc(var(--u) * 17); height: calc(var(--u) * 56); }
-.vertical .hook .hl { font-size: calc(var(--u) * 16); height: calc(var(--u) * 90); }
+/* ---- hook: the promise in big type, the product beside it ---- */
+.hook .F { display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 3.4); }
+.hook .top { display: flex; align-items: center; gap: calc(var(--u) * 2.2); min-width: 0; }
+.hook-logo { width: calc(var(--u) * 8); height: calc(var(--u) * 8); flex: none; border-radius: calc(var(--u) * 1.8); background: #fff; overflow: hidden; display: grid; place-items: center; border: 1px solid rgba(0, 0, 0, .08); }
+.hook-logo img { width: 86%; height: 86%; object-fit: contain; }
+.hook-logo.cover { border-radius: 50%; }
+.hook-logo.cover img { width: 100%; height: 100%; object-fit: cover; }
+.hook .hl { font-size: calc(var(--u) * 13.5); min-height: calc(var(--u) * 30); display: flex; flex-direction: column; justify-content: center; }
+.landscape .hook .hl { font-size: calc(var(--u) * 21); min-height: calc(var(--u) * 50); }
+.hook.withphoto .F { justify-content: flex-start; }
+.vertical .hook.withphoto .hl { font-size: calc(var(--u) * 13); height: calc(var(--u) * 46); justify-content: flex-start; }
+.square .hook.withphoto .hl { font-size: calc(var(--u) * 10.5); height: calc(var(--u) * 30); justify-content: flex-start; }
+.landscape .hook.withphoto .F { right: 50%; justify-content: center; }
+.landscape .hook.withphoto .hl { font-size: calc(var(--u) * 15); height: calc(var(--u) * 54); }
+.hook .tile { left: var(--side); right: calc(var(--side) + var(--rail)); }
+.vertical .hook .tile { top: 49%; bottom: var(--bot); }
+.square .hook .tile { top: 53%; bottom: var(--bot); }
+.landscape .hook .tile { left: 54%; right: var(--side); top: var(--top); bottom: var(--bot); }
 
-/* ---- photo with a blurred copy of itself behind, so any shape of photo fills the frame ---- */
-.ph { position: absolute; inset: 0; overflow: hidden; background: #000; }
-.ph-bg { position: absolute; inset: -6%; background-size: cover; background-position: center; filter: blur(calc(var(--u) * 3.2)) brightness(.55) saturate(1.2); }
-.ph-fg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+/* a condensed serif display reads small at the same size: a quarter bigger */
+.vertical.serif .hook .hl { font-size: calc(var(--u) * 16.5); }
+.vertical.serif .hook.withphoto .hl { font-size: calc(var(--u) * 16); }
+.square.serif .hook.withphoto .hl { font-size: calc(var(--u) * 12.5); }
+.landscape.serif .hook .hl { font-size: calc(var(--u) * 24); }
+.landscape.serif .hook.withphoto .hl { font-size: calc(var(--u) * 17.5); }
+.serif .copy .title { font-size: calc(var(--u) * 12); }
+.serif .grid .title, .serif .list .title, .serif .points .title { font-size: calc(var(--u) * 10.5); }
 
-/* ---- product: full bleed, copy over a shade ---- */
-.product .shade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, .86) 0%, rgba(0, 0, 0, .55) 30%, rgba(0, 0, 0, 0) 58%); }
-.product .prod-copy { position: absolute; left: 7%; right: 7%; bottom: 7%; display: grid; gap: calc(var(--u) * 2.2); color: #fff; }
-.product .tag { color: var(--accent); }
-.product .title { font-size: calc(var(--u) * 11); height: calc(var(--u) * 24); display: flex; align-items: flex-end; }
-.vertical .product .title { height: calc(var(--u) * 34); font-size: calc(var(--u) * 12); }
-.landscape .product .prod-copy { right: 40%; }
-.price { justify-self: start; background: var(--accent); color: var(--dark); border-radius: calc(var(--u) * 1.6); padding: calc(var(--u) * 1.2) calc(var(--u) * 2.6); font-family: var(--display); font-weight: 800; transform-origin: 0 50%; }
-.price span { display: block; font-size: calc(var(--u) * 6.4); white-space: nowrap; overflow: hidden; max-width: calc(var(--u) * 80); }
-.price.inline span { font-size: calc(var(--u) * 5.6); }
-.product .price { position: absolute; right: 0; top: calc(var(--u) * -14); }
-.landscape .product .price { right: auto; left: 0; top: auto; bottom: calc(100% + var(--u) * 2); }
+/* ---- product: one product, big, named; showcase: the photo beside its copy with a line about it ---- */
+.product .tile, .showcase .tile { left: var(--side); right: calc(var(--side) + var(--rail)); top: var(--top); }
+.vertical .product .tile { bottom: 47%; }
+.square .product .tile { bottom: 40%; }
+.landscape .product .tile { right: 46%; bottom: var(--bot); }
+.vertical .showcase .tile { bottom: 52%; }
+.square .showcase .tile { right: 50%; bottom: var(--bot); }
+.landscape .showcase .tile { right: 50%; bottom: var(--bot); }
+.copy { position: absolute; display: grid; align-content: start; gap: calc(var(--u) * 2.4); left: var(--side); right: calc(var(--side) + var(--rail)); bottom: var(--bot); }
+.vertical .product .copy { top: 56%; }
+.square .product .copy { top: 63%; }
+.landscape .product .copy { left: 58%; right: var(--side); top: var(--top); align-content: center; }
+.vertical .showcase .copy { top: 51%; }
+.square .showcase .copy { left: 55%; top: var(--top); align-content: center; }
+.landscape .showcase .copy { left: 55%; right: var(--side); top: var(--top); align-content: center; }
+.copy .title { font-size: calc(var(--u) * 10); height: calc(var(--u) * 20); display: flex; align-items: flex-start; }
+.landscape .copy .title { font-size: calc(var(--u) * 10.5); height: calc(var(--u) * 33); align-items: center; }
+.square .product .copy .title { font-size: calc(var(--u) * 7.5); height: calc(var(--u) * 16); }
+.square .showcase .copy .title { font-size: calc(var(--u) * 7.5); height: calc(var(--u) * 30); align-items: flex-end; }
+.note { font-size: calc(var(--u) * 3.8); line-height: 1.28; color: color-mix(in srgb, var(--dark) 72%, var(--light)); height: calc(var(--u) * 10); overflow: hidden; font-weight: 500; }
+.square .note { font-size: calc(var(--u) * 3.3); height: calc(var(--u) * 13); }
+.pricetag { justify-self: start; font-family: var(--display); font-weight: var(--dw); font-size: calc(var(--u) * 6.4); line-height: 1; letter-spacing: -0.03em; white-space: nowrap; position: relative; padding: .14em .3em .18em; transform-origin: 0 50%; }
+.pricetag > span { display: block; max-width: calc(var(--u) * 80); overflow: hidden; }
+.pricetag .ring { inset: 0; border-radius: calc(var(--u) * 1.4); }
 
-/* ---- showcase: the photo in a frame beside (or above) the copy, on a light ground ---- */
-.showcase { background: var(--light); color: var(--dark); display: grid; }
-.landscape .showcase { grid-template-columns: 1.15fr 1fr; align-items: center; padding: 6%; gap: 5%; }
-.vertical .showcase, .square .showcase { grid-template-rows: 1.2fr 1fr; padding: 7%; gap: 4%; }
-.sc-photo { position: relative; height: 100%; min-height: 0; border-radius: calc(var(--u) * 3); overflow: hidden; box-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 6) rgba(0, 0, 0, .18); }
-.landscape .sc-photo { height: 88%; }
-.sc-copy { display: grid; align-content: center; gap: calc(var(--u) * 2.4); min-height: 0; }
-.showcase .tag { color: var(--accent); filter: brightness(.8); }
-.showcase .title { font-size: calc(var(--u) * 10); height: calc(var(--u) * 22); display: flex; align-items: flex-end; }
-.showcase .note { font-size: calc(var(--u) * 4); line-height: 1.25; color: rgba(0, 0, 0, .66); height: calc(var(--u) * 11); overflow: hidden; font-weight: 500; }
-
-/* ---- grid: up to four photos and the range in chips ---- */
-.grid { background: var(--light); color: var(--dark); display: grid; padding: 6%; gap: 3.5%; grid-template-rows: auto 1fr auto; }
-.g-head .title { font-size: calc(var(--u) * 9); height: calc(var(--u) * 11); display: flex; align-items: flex-end; }
-.g-tiles { display: grid; gap: calc(var(--u) * 2); min-height: 0; grid-template-columns: repeat(2, 1fr); }
+/* ---- grid: up to four photos, one per beat, and the range in chips ---- */
+.grid .F { display: grid; grid-template-rows: auto 1fr auto; gap: calc(var(--u) * 3); }
+.grid .title { font-size: calc(var(--u) * 8.4); height: calc(var(--u) * 18); display: flex; align-items: flex-end; }
+.landscape .grid .title { font-size: calc(var(--u) * 9); height: calc(var(--u) * 11); }
+.g-tiles { position: relative; display: grid; gap: calc(var(--u) * 1.8); min-height: 0; grid-template-columns: repeat(2, 1fr); grid-auto-rows: 1fr; }
 .landscape .g-tiles { grid-template-columns: repeat(4, 1fr); }
 .landscape .grid.n3 .g-tiles { grid-template-columns: repeat(3, 1fr); }
-.grid.n1 .g-tiles { grid-template-columns: 1fr; }
+.landscape .grid.n2 .g-tiles { grid-template-columns: repeat(2, 1fr); }
 .grid.n3:not(.landscape *) .g-tiles .tile:first-child { grid-column: span 2; }
-.tile { position: relative; border-radius: calc(var(--u) * 2.4); overflow: hidden; min-height: 0; }
-.g-items { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 1.2); font-size: calc(var(--u) * 3.6); max-height: calc(var(--u) * 14); overflow: hidden; }
-.chip { background: var(--dark); color: var(--light); border-radius: 999px; padding: .35em .9em; font-weight: 600; white-space: nowrap; }
+.g-tiles .tile { position: relative; min-height: 0; }
+.g-items { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 1.2); font-size: calc(var(--u) * 3.4); max-height: calc(var(--u) * 12); overflow: hidden; }
+.chip { border: calc(var(--u) * .3) solid var(--dark); color: var(--dark); border-radius: 999px; padding: .32em .86em .36em; font-weight: 600; white-space: nowrap; }
 
-/* ---- list: the range, one line at a time ---- */
-.list, .points { display: grid; align-content: center; padding: 8%; gap: calc(var(--u) * 5); }
-.list { background: var(--light); color: var(--dark); }
-.points { background: var(--dark); color: var(--light); }
-.list .title, .points .title { font-size: calc(var(--u) * 9.5); height: calc(var(--u) * 21); display: flex; align-items: flex-end; }
+/* ---- list and points: one line per beat ---- */
+.list .F, .points .F { display: grid; align-content: center; gap: calc(var(--u) * 4.4); }
+.list .title, .points .title { font-size: calc(var(--u) * 9); height: calc(var(--u) * 20); display: flex; align-items: flex-end; }
 .rows { display: grid; gap: calc(var(--u) * 2.6); }
 .row { display: flex; align-items: center; gap: calc(var(--u) * 2.4); }
-.row .rt { font-size: calc(var(--u) * 5.4); font-weight: 600; line-height: 1.15; white-space: nowrap; overflow: hidden; flex: 1; min-width: 0; height: 1.3em; }
-.row .dot { width: calc(var(--u) * 2); height: calc(var(--u) * 2); border-radius: 50%; background: var(--accent); flex: none; }
-.tick { width: calc(var(--u) * 6.2); height: calc(var(--u) * 6.2); border-radius: 50%; background: var(--accent); display: grid; place-items: center; flex: none; }
-.tick svg { width: 62%; height: 62%; fill: none; stroke: var(--dark); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.row .rt { font-size: calc(var(--u) * 5); font-weight: 600; line-height: 1.15; white-space: nowrap; overflow: hidden; flex: 1; min-width: 0; height: 1.3em; letter-spacing: -0.01em; }
+.row .dot { width: calc(var(--u) * 1.8); height: calc(var(--u) * 1.8); border-radius: 50%; background: var(--fill); flex: none; }
+.tick { width: calc(var(--u) * 5.6); height: calc(var(--u) * 5.6); border-radius: 50%; background: var(--fill); display: grid; place-items: center; flex: none; }
+.tick svg { width: 60%; height: 60%; fill: none; stroke: var(--onAccent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.points.withphoto .tile { display: none; }
+.vertical .points.withphoto .tile { display: block; left: var(--side); right: calc(var(--side) + var(--rail)); top: var(--top); height: 26%; }
+.vertical .points.withphoto .F { top: calc(var(--top) + 29%); align-content: start; }
+.landscape .points.withphoto .tile, .square .points.withphoto .tile { display: block; left: 58%; right: var(--side); top: var(--top); bottom: var(--bot); }
+.landscape .points.withphoto .F, .square .points.withphoto .F { right: 46%; }
+.square .points .title { font-size: calc(var(--u) * 7.5); }
+.square .points.withphoto .row .rt { font-size: calc(var(--u) * 4); }
+.square .points.withphoto .tick { width: calc(var(--u) * 4.6); height: calc(var(--u) * 4.6); }
 
-/* ---- statement: one line, full colour ---- */
-.statement { display: grid; place-items: center; background: var(--dark); color: var(--light); }
-.statement.accent { background: var(--accent); color: var(--dark); }
-.statement.light { background: var(--light); color: var(--dark); }
-.statement .st { width: 84%; height: 60%; font-size: calc(var(--u) * 14); display: flex; align-items: center; justify-content: center; text-align: center; }
+/* with no photo beside them, the reasons are the picture: bigger */
+.list:not(.withphoto) .title, .points:not(.withphoto) .title { font-size: calc(var(--u) * 11); height: calc(var(--u) * 24); }
+.list:not(.withphoto) .row .rt, .points:not(.withphoto) .row .rt { font-size: calc(var(--u) * 6.4); }
+.points:not(.withphoto) .tick { width: calc(var(--u) * 7); height: calc(var(--u) * 7); }
+.points:not(.withphoto) .rows, .list:not(.withphoto) .rows { gap: calc(var(--u) * 3.4); }
 
-/* ---- price: one big number ---- */
-.pricebig { background: var(--accent); color: var(--dark); display: grid; place-content: center; justify-items: center; text-align: center; gap: calc(var(--u) * 2); padding: 6%; }
-.pb-label { font-size: calc(var(--u) * 5); font-weight: 700; max-width: 86vw; white-space: nowrap; overflow: hidden; }
-.pb-num { font-size: calc(var(--u) * 20); width: 88vw; height: calc(var(--u) * 24); display: flex; align-items: center; justify-content: center; white-space: nowrap; }
-.pb-note { font-size: calc(var(--u) * 4); opacity: .78; max-width: 86vw; white-space: nowrap; overflow: hidden; }
+/* ---- statement: one line. Dark is allowed here, once, flat ---- */
+.statement .F { display: grid; place-items: center; }
+.statement .st { width: 100%; height: 70%; font-size: calc(var(--u) * 12); display: flex; align-items: center; justify-content: center; text-align: center; }
+.statement.dark { background: var(--dark); color: var(--light); }
+.statement.dark .acc { color: var(--accentOnDark); }
+.statement.accent { background: var(--fill); color: var(--onAccent); }
+.statement.accent .acc { color: var(--onAccent); }
 
-/* ---- call to action: logo, name, the one thing to do ---- */
-.cta { background: var(--dark); color: var(--light); display: grid; place-items: center; }
-.cta .b1 { width: calc(var(--u) * 90); height: calc(var(--u) * 90); left: 50%; top: 50%; margin: calc(var(--u) * -45) 0 0 calc(var(--u) * -45); background: radial-gradient(circle, var(--accent) 0%, transparent 62%); opacity: .35; }
-.cta-in { position: relative; width: 86%; display: grid; justify-items: center; text-align: center; gap: calc(var(--u) * 2.8); }
-.logo { width: calc(var(--u) * 22); height: calc(var(--u) * 22); border-radius: calc(var(--u) * 4); background: #fff; overflow: hidden; display: grid; place-items: center; box-shadow: 0 calc(var(--u) * 1.5) calc(var(--u) * 5) rgba(0, 0, 0, .35); }
+/* ---- price: one big number that counts up and lands on the beat ---- */
+.pricebig .F { display: grid; align-content: center; justify-items: start; gap: calc(var(--u) * 2.6); }
+.pb-num { font-size: calc(var(--u) * 19); width: 100%; height: calc(var(--u) * 22); display: flex; align-items: center; white-space: nowrap; font-variant-numeric: tabular-nums; transform-origin: 0 60%; }
+.pb-bar { height: calc(var(--u) * .9); width: 62%; background: var(--fill); transform-origin: 0 50%; }
+.pb-note { font-size: calc(var(--u) * 4); font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; }
+
+/* ---- the end card: the world shrinks into the logo tile, the name wipes in, the action in plain big type ---- */
+.cta .F { display: grid; align-content: center; justify-items: center; text-align: center; gap: calc(var(--u) * 2.6); }
+.logo { width: calc(var(--u) * 26); height: calc(var(--u) * 26); border-radius: calc(var(--u) * 5); background: #fff; overflow: hidden; display: grid; place-items: center; border: 1px solid rgba(0, 0, 0, .08); }
 .logo img { width: 86%; height: 86%; object-fit: contain; }
-/* an Instagram profile picture (a photo, not a cut-out logo) shows round and full, the way Instagram shows it */
-.logo.cover, .hook-logo.cover { border-radius: 50%; }
-.logo.cover img, .hook-logo.cover img { width: 100%; height: 100%; object-fit: cover; }
-/* the logo on the opening hook, clear of the app's top bar */
-.hook-logo { position: absolute; z-index: 4; left: 6%; top: calc(var(--u) * 7); width: calc(var(--u) * 14); height: calc(var(--u) * 14); border-radius: calc(var(--u) * 3.4); background: #fff; overflow: hidden; display: grid; place-items: center; box-shadow: 0 calc(var(--u) * 1.2) calc(var(--u) * 4) rgba(0, 0, 0, .35); }
-.vertical .hook-logo { top: calc(var(--u) * 22); }
-.hook-logo img { width: 86%; height: 86%; object-fit: contain; }
-.mono-logo { background: var(--accent); color: var(--dark); font-family: var(--display); font-weight: 800; font-size: calc(var(--u) * 10); }
-.brand { font-size: calc(var(--u) * 9); width: 100%; height: calc(var(--u) * 11); display: flex; align-items: center; justify-content: center; white-space: nowrap; }
-.cta-hl { font-size: calc(var(--u) * 6); width: 100%; height: calc(var(--u) * 14); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; }
-.pill { background: var(--accent); color: var(--dark); border-radius: 999px; padding: calc(var(--u) * 2) calc(var(--u) * 4.4); font-weight: 800; max-width: 100%; }
-.pill span { display: block; font-size: calc(var(--u) * 5.2); white-space: nowrap; overflow: hidden; max-width: calc(var(--u) * 150); }
-.landscape .pill span { max-width: calc(var(--u) * 140); }
-.vertical .pill span, .square .pill span { max-width: calc(var(--u) * 78); }
-.cta-sub { font-size: calc(var(--u) * 3.6); opacity: .8; font-weight: 500; white-space: nowrap; overflow: hidden; max-width: 100%; }
-.tx { width: 100%; }
-.statement .tx, .cta-hl .tx { text-align: center; }
-/* product cut-outs: on the light ground with a glow of the brand colour, a soft shadow under the product */
-.ph.cut { background: var(--light); }
-.ph.cut .ph-glow { position: absolute; left: 50%; top: 50%; width: 120%; aspect-ratio: 1; transform: translate(-50%, -50%); background: radial-gradient(circle, color-mix(in srgb, var(--accent) 45%, transparent) 0%, transparent 58%); }
-.ph.cut .ph-fg { inset: 9%; width: 82%; height: 82%; filter: drop-shadow(0 calc(var(--u) * 2.4) calc(var(--u) * 3) rgba(0, 0, 0, .28)); }
-.product .ph.cut .ph-fg { inset: 6% 8% 30% 8%; width: 84%; height: 64%; }
-.landscape .product .ph.cut .ph-fg { inset: 8% 6% 8% 46%; width: 48%; height: 84%; }
-.product .ph.cut ~ .shade { background: linear-gradient(to top, var(--dark) 0 36%, transparent 36%); }
-.landscape .product .ph.cut ~ .shade { background: linear-gradient(to right, var(--dark) 0 44%, transparent 44%); }
-.landscape .product .ph.cut ~ .prod-copy { right: 60%; left: 6%; }
-.landscape .product .prod-copy { top: 0; bottom: 0; align-content: center; }
-.landscape .product .title { height: calc(var(--u) * 34); align-items: center; }
-.landscape .product .price { position: static; }
-.landscape .product .shade { background: linear-gradient(to right, rgba(0, 0, 0, .86) 0%, rgba(0, 0, 0, .6) 34%, rgba(0, 0, 0, 0) 60%); }
+.logo.cover { border-radius: 50%; }
+.logo.cover img { width: 100%; height: 100%; object-fit: cover; }
+.mono-logo { background: var(--fill); color: var(--onAccent); font-family: var(--display); font-weight: var(--dw); font-size: calc(var(--u) * 13); border: 0; }
+.brand { font-size: calc(var(--u) * 11.5); width: 100%; height: calc(var(--u) * 13); display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.cta-hl { font-size: calc(var(--u) * 7.5); width: 100%; height: calc(var(--u) * 9.5); display: flex; align-items: center; justify-content: center; }
+.cta-hl .tx, .statement .tx { text-align: center; }
+.action { font-family: var(--body); font-weight: 700; font-size: calc(var(--u) * 5.4); letter-spacing: -0.015em; width: 100%; white-space: nowrap; overflow: hidden; line-height: 1.2; }
+.action span { text-decoration: underline; text-decoration-color: var(--fill); text-decoration-thickness: .12em; text-underline-offset: .2em; }
+.cta .kicker { color: color-mix(in srgb, var(--dark) 70%, var(--light)); }
+.world { position: absolute; inset: 0; z-index: 3; overflow: hidden; background: var(--light); }
+.world img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.world.cut img { object-fit: contain; padding: 10%; }
 
-/* points with a photo beside them (landscape) */
-.points.withphoto { grid-template-columns: 1fr; }
-.landscape .points.withphoto { grid-template-columns: 1.1fr 1fr; column-gap: 6%; align-items: center; }
-.points .pt-photo { display: none; }
-.landscape .points.withphoto .pt-photo { display: block; position: relative; height: 84%; grid-row: 1 / span 2; grid-column: 2; border-radius: calc(var(--u) * 3); overflow: hidden; }
-.landscape .points.withphoto > .title, .landscape .points.withphoto > .rows { grid-column: 1; }
+/* ======== vertical and square: one block, centred in the safe frame, phone-sized type ========
+   (the safe frame already keeps the Reels/TikTok bottom fifth clear, so its centre sits above the frame's centre) */
+body .L .F.flow { display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: calc(var(--u) * 3); }
+body .L .F.flow > .tile { position: relative; inset: auto; left: auto; right: auto; top: auto; bottom: auto; width: 100%; height: auto; flex: 1 1 0; min-height: calc(var(--u) * 30); }
+body .L .F.flow > .copy { position: relative; inset: auto; left: auto; right: auto; top: auto; bottom: auto; flex: none; }
+.flow .copy .title, .flow .hl { height: auto; min-height: 0; }
 
-/* ---- the hook over the product (opening shot), the flash cut, and safe zones for Reels/TikTok/Status ---- */
-.hook.withphoto { color: #fff; }
-.hook.withphoto .shade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, .78) 0%, rgba(0, 0, 0, .35) 45%, rgba(0, 0, 0, .15) 100%); }
-.hook.withphoto .hook-in { position: absolute; left: 7%; right: 7%; bottom: 10%; width: auto; }
-.hook.withphoto .hl { height: calc(var(--u) * 40); justify-content: flex-end; padding-bottom: .14em; text-shadow: 0 calc(var(--u) * .4) calc(var(--u) * 3) rgba(0, 0, 0, .35); }
-.vertical .hook.withphoto .hook-in { bottom: 24%; }
-.vertical .hook.withphoto .hl { height: calc(var(--u) * 56); }
-.landscape .hook.withphoto .hook-in { right: 40%; bottom: 12%; }
-.wipe.flash { width: auto; background: #fff; }
-/* vertical: Reels, TikTok and Status cover the bottom fifth with captions and buttons, so the words sit above it */
-.vertical .product .prod-copy { bottom: 22%; }
-.vertical .product .shade { background: linear-gradient(to top, rgba(0, 0, 0, .25) 0%, rgba(0, 0, 0, .8) 22%, rgba(0, 0, 0, .5) 45%, rgba(0, 0, 0, 0) 66%); }
-.vertical .cta-in { transform: translateY(-6%); }
-.vertical .points.withphoto { grid-template-rows: auto auto auto; align-content: center; }
-.vertical .points.withphoto .pt-photo { display: block; position: relative; height: calc(var(--u) * 62); border-radius: calc(var(--u) * 3); overflow: hidden; order: -1; margin-bottom: calc(var(--u) * 3); }
+/* hook: kicker, the headline grown to fill the width (data-grow), the photo straight under it */
+.vertical .hook .flow .hl, .square .hook .flow .hl { font-size: calc(var(--u) * 15); height: auto; min-height: 0; justify-content: flex-start; flex: none; }
+.vertical.serif .hook .flow .hl, .square.serif .hook .flow .hl { font-size: calc(var(--u) * 18); }
+.flow .hl .ln { white-space: nowrap; }
+.vertical .hook .flow > .tile { max-height: calc(var(--u) * 62); }
+.square .hook .flow > .tile { max-height: calc(var(--u) * 40); min-height: calc(var(--u) * 24); }
+.vertical .hook:not(.withphoto) .flow, .square .hook:not(.withphoto) .flow { gap: calc(var(--u) * 5); }
+.flow .top { flex: none; }
+.vertical .hook-logo, .square .hook-logo { width: calc(var(--u) * 9.5); height: calc(var(--u) * 9.5); }
+
+/* product and showcase: the photo, then the copy right under it */
+.vertical .product .flow > .tile, .vertical .showcase .flow > .tile { max-height: calc(var(--u) * 74); }
+.square .product .flow > .tile { max-height: calc(var(--u) * 52); }
+.vertical .flow .copy .title { font-size: calc(var(--u) * 13.5); }
+.vertical.serif .flow .copy .title { font-size: calc(var(--u) * 16); }
+.square .product .flow .copy .title { font-size: calc(var(--u) * 10); }
+.square.serif .product .flow .copy .title { font-size: calc(var(--u) * 12); }
+.square .showcase .copy .title { font-size: calc(var(--u) * 10); }
+.square.serif .showcase .copy .title { font-size: calc(var(--u) * 12); }
+.vertical .flow .copy { gap: calc(var(--u) * 2.6); }
+.vertical .note { font-size: calc(var(--u) * 4.6); height: calc(var(--u) * 12.5); }
+.square .note { font-size: calc(var(--u) * 4.2); height: calc(var(--u) * 16); }
+.vertical .tagb, .square .tagb { font-size: calc(var(--u) * 4.2); }
+.vertical .kicker, .square .kicker { font-size: calc(var(--u) * 3.4); }
+.vertical .pricetag, .square .pricetag { font-size: calc(var(--u) * 8); }
+
+/* grid: bigger title and chips */
+.vertical .grid .title { font-size: calc(var(--u) * 11.5); height: calc(var(--u) * 22); }
+.vertical.serif .grid .title { font-size: calc(var(--u) * 13); }
+.square .grid .title { font-size: calc(var(--u) * 9.5); height: calc(var(--u) * 12); }
+.vertical .g-items, .square .g-items { font-size: calc(var(--u) * 4.1); max-height: calc(var(--u) * 14); }
+
+/* points and list: the reasons at phone size, ruled, the block centred; with a photo it sits on top of the block */
+.vertical .points .F, .vertical .list .F, .square .points:not(.withphoto) .F, .square .list .F { align-content: center; }
+.vertical .points .title, .vertical .list .title { font-size: calc(var(--u) * 14); height: auto; min-height: calc(var(--u) * 16); align-items: flex-end; }
+.vertical.serif .points .title, .vertical.serif .list .title { font-size: calc(var(--u) * 16); }
+.square .points:not(.withphoto) .title, .square .list .title { font-size: calc(var(--u) * 11); height: auto; min-height: calc(var(--u) * 12); }
+.vertical .row .rt, .square .points:not(.withphoto) .row .rt, .square .list .row .rt { font-size: calc(var(--u) * 8.4); height: 1.25em; }
+.vertical .points.withphoto .row .rt { font-size: calc(var(--u) * 7); }
+.vertical .tick, .square .points:not(.withphoto) .tick { width: calc(var(--u) * 8); height: calc(var(--u) * 8); }
+.vertical .rows, .square .points:not(.withphoto) .rows, .square .list .rows { gap: 0; }
+.vertical .row, .square .points:not(.withphoto) .row, .square .list .row { gap: calc(var(--u) * 3); padding: calc(var(--u) * 3.2) 0; border-top: calc(var(--u) * .25) solid color-mix(in srgb, var(--dark) 14%, var(--light)); }
+.vertical .row:last-child, .square .points:not(.withphoto) .row:last-child, .square .list .row:last-child { border-bottom: calc(var(--u) * .25) solid color-mix(in srgb, var(--dark) 14%, var(--light)); }
+.vertical .points.withphoto .F.flow { top: var(--top); justify-content: center; gap: calc(var(--u) * 2.4); }
+.vertical .points.withphoto .flow > .tile { display: block; max-height: calc(var(--u) * 44); min-height: calc(var(--u) * 26); }
+.vertical .points.withphoto .row { padding: calc(var(--u) * 2.2) 0; }
+
+/* the end card at phone size */
+.vertical .cta .logo, .square .cta .logo { width: calc(var(--u) * 36); height: calc(var(--u) * 36); border-radius: calc(var(--u) * 7); }
+.square .cta .logo { width: calc(var(--u) * 26); height: calc(var(--u) * 26); }
+.vertical .cta .logo.cover, .square .cta .logo.cover { border-radius: 50%; }
+.vertical .mono-logo { font-size: calc(var(--u) * 18); }
+.vertical .brand { font-size: calc(var(--u) * 17); height: calc(var(--u) * 19); }
+.square .brand { font-size: calc(var(--u) * 13); height: calc(var(--u) * 14.5); }
+.vertical .cta-hl { font-size: calc(var(--u) * 10.5); height: calc(var(--u) * 13); }
+.square .cta-hl { font-size: calc(var(--u) * 8.5); height: calc(var(--u) * 10.5); }
+.vertical .action { font-size: calc(var(--u) * 6.6); }
+.square .action { font-size: calc(var(--u) * 5.8); }
+.vertical .cta .F { gap: calc(var(--u) * 3.4); }
+/* one column that never grows past the frame, so long actions and names shrink to fit instead of spilling */
+.cta .F { grid-template-columns: minmax(0, 1fr); }
+.cta .F > * { min-width: 0; max-width: 100%; }
+/* list and points never grow past the frame either: a long line shrinks (all lines with it) instead of being cut */
+.list .F, .points .F { grid-template-columns: minmax(0, 1fr); }
+.rows, .row { min-width: 0; max-width: 100%; }
+
+/* landscape: the reasons without a photo and the end card had the same small-type problem */
+.landscape .points:not(.withphoto) .F, .landscape .list .F { right: 28%; }
+.landscape .points:not(.withphoto) .title, .landscape .list .title { font-size: calc(var(--u) * 13); height: auto; min-height: calc(var(--u) * 15); }
+.landscape.serif .points:not(.withphoto) .title, .landscape.serif .list .title { font-size: calc(var(--u) * 15); }
+.landscape .points:not(.withphoto) .row .rt, .landscape .list .row .rt { font-size: calc(var(--u) * 7.2); height: 1.25em; }
+.landscape .points:not(.withphoto) .tick { width: calc(var(--u) * 7); height: calc(var(--u) * 7); }
+.landscape .points:not(.withphoto) .rows, .landscape .list .rows { gap: 0; }
+.landscape .points:not(.withphoto) .row, .landscape .list .row { gap: calc(var(--u) * 3); padding: calc(var(--u) * 2.6) 0; border-top: calc(var(--u) * .25) solid color-mix(in srgb, var(--dark) 14%, var(--light)); }
+.landscape .points:not(.withphoto) .row:last-child, .landscape .list .row:last-child { border-bottom: calc(var(--u) * .25) solid color-mix(in srgb, var(--dark) 14%, var(--light)); }
+.landscape .cta .logo { width: calc(var(--u) * 30); height: calc(var(--u) * 30); border-radius: calc(var(--u) * 6); }
+.landscape .cta .logo.cover { border-radius: 50%; }
+.landscape .mono-logo { font-size: calc(var(--u) * 15); }
+.landscape .brand { font-size: calc(var(--u) * 14); height: calc(var(--u) * 16); }
+.landscape .cta-hl { font-size: calc(var(--u) * 9); height: calc(var(--u) * 11); }
+.landscape .action { font-size: calc(var(--u) * 6); }
+.landscape .kicker { font-size: calc(var(--u) * 3); }
+
+/* phone sizes: a long reason or action wraps onto a second line at full size instead of shrinking to fit one line */
+body.vertical .L .row .rt, body.square .L.points:not(.withphoto) .row .rt, body.square .L.list .row .rt { white-space: normal; height: auto; max-height: 2.62em; line-height: 1.3; text-wrap: balance; }
+/* (body .L lifts these over the generic .points:not(.withphoto) sizes above, which otherwise won on specificity) */
+body.vertical .L.points:not(.withphoto) .row .rt, body.vertical .L.list .row .rt { font-size: calc(var(--u) * 9); }
+body.vertical .L.points.withphoto .row .rt { font-size: calc(var(--u) * 7.4); }
+body.vertical .L.points:not(.withphoto) .tick { width: calc(var(--u) * 8.6); height: calc(var(--u) * 8.6); }
+body.vertical .L.points .rows, body.vertical .L.list .rows, body.square .L.points:not(.withphoto) .rows { gap: 0; }
+body.vertical .L.points:not(.withphoto) .row, body.vertical .L.list .row { padding: calc(var(--u) * 3.6) 0; }
+.vertical .action, .square .action { white-space: normal; max-height: 2.5em; line-height: 1.22; text-wrap: balance; }

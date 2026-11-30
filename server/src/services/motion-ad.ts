@@ -6,6 +6,7 @@
 // Chrome; code checks it runs, lasts the right time and has no page errors; stills of every state go
 // to a vision model → the Producer fixes what was found, once → our server renders every frame and the
 // score to MP4 (free per job). Only facts from the brief and site appear on screen.
+import { alertOwner, reviewLine, roundsFor } from '../qa.ts';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,9 +14,9 @@ import { Job } from '../job.ts';
 import { MODELS } from '../config.ts';
 import { HOSTS, llm, parseJson, webRead, type Msg } from '../tools.ts';
 import { download, ffmpeg } from '../media.ts';
-import { reelAudio, reelStills, renderReel, siteImages } from '../browser.ts';
-import { cleanStoryboard, looksLikeCode, pickMusic, preparePhoto, writePromo, FONTS, type Photo, type Storyboard } from '../promo.ts';
-import { MUSIC_LICENSE, pickTrack, trackAudio, trackFile, trackGrid, type Track } from '../music.ts';
+import { reelAudio, reelCues, reelStills, renderReel, siteImages } from '../browser.ts';
+import { cleanStoryboard, looksLikeCode, pickMusic, preparePhoto, writePromo, FONT_CHOICES, type Photo, type Storyboard } from '../promo.ts';
+import { MUSIC_LICENSE, pickTrack, promoMix, trackAudio, trackFile, trackGrid, type Track } from '../music.ts';
 import { MAIL_BUDGET_USD, MAIL_HOST } from '../mail.ts';
 import type { BusinessDetails } from '../details.ts';
 import { readUpload } from '../uploads.ts';
@@ -138,7 +139,7 @@ ${kit('template.html')}`;
         if (Math.abs(shot.total / shot.fps - seconds) > 0.1) problems.push(`the reel lasts ${(shot.total / shot.fps).toFixed(1)} s, not ${seconds} s`);
         if (shot.stills.length < 4) problems.push(`only ${shot.stills.length} states; the ad needs 5-7`);
         const jpgs: Buffer[] = []; // one at a time: six ffmpegs at once next to a render ran the server out of threads
-        for (const s of shot.stills) jpgs.push(await ffmpeg({ 'in.png': s.png }, (f, out) => ['-i', f['in.png'], '-vf', 'scale=iw/2:-1', '-q:v', '5', out], 'jpg'));
+        for (const s of shot.stills) { try { jpgs.push(await ffmpeg({ 'in.png': s.png }, (f, out) => ['-threads', '1', '-i', f['in.png'], '-vf', 'scale=iw/2:-1', '-q:v', '5', out], 'jpg')); } catch { /* one still that won't encode is skipped, not the whole job */ } }
         job.log('auditor', 'look', `reviewing ${jpgs.length} state stills with ${MODELS.vision.split('/')[1]}`);
         const v = parseJson<{ issues: string[] }>(await llm(job, 'auditor', [
           { role: 'system', content: 'You review stills (one per state, in order) of a short motion ad for a small business. List concrete problems only: text cut off, overflowing or overlapping, text too small to read on a phone, blank or near-empty states, content spilling out of the shape or off the frame, clashing or unreadable colours, a missing call to action at the end, anything that looks broken or unfinished. Reply JSON only: {"issues": [short specific strings naming the state number]} (empty if it looks professional).' },
@@ -147,8 +148,8 @@ ${kit('template.html')}`;
         return { problems: [...problems, ...(v.issues ?? [])], stills: shot.stills };
       };
       let look = await inspect();
-      if (look.problems.length) {
-        job.log('producer', 'revise', `${look.problems.length} issues from the checks and the review`);
+      for (let round = 1; round <= roundsFor(look.problems); round++) {
+        job.log('producer', 'revise', `round ${round}: ${look.problems.length} issues from the checks and the review`);
         scene = clean(await write([{ role: 'system', content: system }, { role: 'user', content: user }, { role: 'assistant', content: scene },
           { role: 'user', content: `Fix every issue below and return the full corrected index.html only.\n- ${look.problems.join('\n- ')}` }], 'fix the scene'));
         look = await inspect();
@@ -182,7 +183,7 @@ async function review(job: Job, business: string, file: string, size: [number, n
   if (shot.errors.length) problems.push(...shot.errors.slice(0, 5).map((e) => `page error: ${e.slice(0, 160)}`));
   if (Math.abs(shot.total / shot.fps - seconds) > 0.1) problems.push(`the ad lasts ${(shot.total / shot.fps).toFixed(1)} s, not ${seconds} s`);
   const jpgs: Buffer[] = []; // one at a time: six ffmpegs at once next to a render ran the server out of threads
-        for (const s of shot.stills) jpgs.push(await ffmpeg({ 'in.png': s.png }, (f, out) => ['-i', f['in.png'], '-vf', 'scale=iw/2:-1', '-q:v', '5', out], 'jpg'));
+        for (const s of shot.stills) { try { jpgs.push(await ffmpeg({ 'in.png': s.png }, (f, out) => ['-threads', '1', '-i', f['in.png'], '-vf', 'scale=iw/2:-1', '-q:v', '5', out], 'jpg')); } catch { /* one still that won't encode is skipped, not the whole job */ } }
   job.log('auditor', 'look', `reviewing ${jpgs.length} scenes with ${MODELS.vision.split('/')[1]}`);
   const v = parseJson<{ issues: string[] }>(await llm(job, 'auditor', [
     { role: 'system', content: 'You review stills (one per scene, in order) of a short motion ad for a small business. List concrete problems only: text cut off or overlapping a product, text too small to read on a phone, a photo that is the wrong one for its words (e.g. a TV under "inverters"), a blank or broken-looking scene, unreadable colour contrast, a spelling mistake, a missing call to action at the end. Reply JSON only: {"issues": [short specific strings naming the scene number]} (empty if it looks professional).' },
@@ -225,28 +226,30 @@ async function promoScene(job: Job, o: { spec: Spec; brief: string; siteText: st
   }
   const thumbs = await Promise.all(files.filter((f) => photos.some((p) => p.name === f.name)).map(async (f) => ({ name: f.name, jpg: await ffmpeg({ in: f.buf }, (x, out) => ['-i', x.in, '-vf', "scale=320:-2,format=yuvj420p", '-q:v', '6', '-frames:v', '1', out], 'jpg') })));
 
-  const system = `You are the art director of a ${o.seconds}-second ${o.format} motion ad (${o.size[0]}x${o.size[1]}) for a small business. You don't write code: you write the storyboard, and designed templates lay it out. Reply JSON only:
-{"font": one of ${Object.keys(FONTS).map((k) => `"${k}"`).join(', ')}, "palette": {"accent": "#hex brand colour", "dark": "#hex near-black", "light": "#hex warm off-white"}, "scenes": [ ... ]}
-Scene types (pick 5 to 7; the first is a hook, the last is the cta):
-- {"type":"hook","eyebrow":"business name · area","lines":["2-3 short lines","max 22 characters each"],"tone":"accent"|"dark"} a question or a promise that stops the scroll
+  const system = `You are the art director of a ${o.seconds}-second ${o.format} motion ad (${o.size[0]}x${o.size[1]}) for a small business. You don't write code: you write the storyboard, and designed templates lay it out in one house style (a light paper ground, dark ink, ONE accent colour from the brand, big kinetic type that lands word by word on the beat, photos snapping in, a light end card with their logo). Reply JSON only:
+{"font": one of ${FONT_CHOICES}, "palette": {"accent": "#hex: their brand colour"}, "photos": {"<file>": {"shows": "what is in the picture, max 60", "kind": "product"|"people"|"venue"|"flyer"|"other"}}, "scenes": [ ... ]}
+"photos": label EVERY photo you were given from its thumbnail. "product" means it shows what they sell (a dish, the goods, a finished job); "people" is a person or a crowd, "venue" the shop, kitchen or building, "flyer" a poster, menu or any picture with words or prices printed on it, "other" anything else (logos, screenshots, a blurry shot).
+Scene types (pick 5 to 8; the first is a hook, the last is the cta):
+- {"type":"hook","eyebrow":"business name · area","lines":["2-3 short lines","max 22 characters each"]} a question or a promise that stops the scroll
 - {"type":"product","photo":"<file>","tag":"category, max 26","title":"max 34 characters","price":"only if given"} one product, full frame
 - {"type":"showcase","photo":"<file>","tag":"...","title":"max 34","note":"one sentence, max 90","price":"only if given"} a product beside its copy
 - {"type":"grid","photos":["2-4 files"],"title":"max 30","items":["up to 6 short names of the range"]} the range
 - {"type":"list","title":"max 30","items":["2-5 lines, max 30"]} the range without photos
 - {"type":"points","title":"max 30","points":["2-4 reasons to buy, max 32 each"],"photo":"<file, optional>"}
-- {"type":"statement","text":"one line, max 40","tone":"dark"|"accent"|"light"}
+- {"type":"statement","text":"one line, max 40","tone":"light"|"accent"|"dark"} (dark at most once)
 - {"type":"price","label":"max 32","price":"exactly as given","note":"max 40"} only for a real stated price or offer
 - {"type":"cta","headline":"max 30, e.g. Order today","sub":"max 44, e.g. Delivery across Abuja & Lagos"} (the button text is added for you)
-A good storyboard, for an electronics and solar shop in Abuja that sent four photos (a TV, two inverters, a rooftop solar install) and whose site lists warranty, pay on delivery and free delivery on 3+ items:
-{"font":"bold","palette":{"accent":"#d4a017","dark":"#14120e","light":"#f6f1e6"},"scenes":[{"type":"hook","eyebrow":"EasyPower Hub · Abuja","lines":["Power up","your home"]},{"type":"product","photo":"photo-1.png","tag":"Smart TVs","title":"43\" QLED TVs, new 2025 models"},{"type":"showcase","photo":"photo-2.png","tag":"Solar & inverters","title":"Hybrid inverters","note":"Premium solar and smart home systems, installed for you."},{"type":"grid","photos":["photo-1.png","photo-2.png","photo-3.png","photo-4.jpg"],"title":"And so much more","items":["Fans","Fridges","Stabilizers","Gas burners","Irons"]},{"type":"points","title":"Why EasyPower","points":["Warranty on all products","Pay on delivery","Free delivery on 3+ items"],"photo":"photo-4.jpg"},{"type":"cta","headline":"Order today","sub":"Delivery across Abuja & Lagos"}]}
-Why it works: a short hook that names the benefit, the strongest product first and full frame, every title says what the photo shows, the range in one grid, three concrete reasons taken from the site, and a calm end card. Write yours for this business in the same spirit; don't copy its words.
-Photos: refer to them by the exact file name given (e.g. "site-2.png"). With 3 or more photos, at least 3 scenes must show one (product, showcase, grid or points with a photo): people buy what they can see.
-Rules: use ONLY facts in the brief and the site text; never invent prices, discounts, ratings, stats or testimonials. Put each photo with words that describe what is IN it (look at the pictures); never caption a photo with a product it doesn't show. Prefer product and showcase scenes for the best photos. Lead with the photos that show what the business sells (for a restaurant, the dishes; for a shop, its products); a photo of people, an event, the venue or a flyer never opens the ad and is better left out. Short, concrete, confident copy in plain English a Nigerian shopper would say. Palette: ${spec.palette || 'from the brand colours, if stated; else confident colours that suit the business'}; the accent must read well with dark text on it. Mood: ${spec.mood}.`;
+Accent: in the hook and in each title, headline or statement, wrap the ONE word or short phrase that carries the point in asterisks, e.g. "Power up your *home*". One per line at most, never a whole line; it lands on a beat in the accent colour.
+A good storyboard, for an electronics and solar shop in Abuja that sent four photos (a TV, an inverter, a rooftop solar install, the team at the shop door) and whose site lists warranty, pay on delivery and free delivery on 3+ items:
+{"font":"bold","palette":{"accent":"#d4a017"},"photos":{"photo-1.png":{"shows":"a 43 inch QLED TV","kind":"product"},"photo-2.png":{"shows":"a hybrid inverter","kind":"product"},"photo-3.jpg":{"shows":"solar panels on a roof","kind":"product"},"photo-4.jpg":{"shows":"three staff at the shop door","kind":"people"}},"scenes":[{"type":"hook","eyebrow":"EasyPower Hub · Abuja","lines":["Power up","your *home*"]},{"type":"product","photo":"photo-1.png","tag":"Smart TVs","title":"43\" QLED TVs, *2025* models"},{"type":"showcase","photo":"photo-2.png","tag":"Solar & inverters","title":"Hybrid *inverters*","note":"Premium solar and smart home systems, installed for you."},{"type":"grid","photos":["photo-1.png","photo-2.png","photo-3.jpg"],"title":"And so much *more*","items":["Fans","Fridges","Stabilizers","Gas burners","Irons"]},{"type":"points","title":"Why *EasyPower*","points":["Warranty on all products","Pay on delivery","Free delivery on 3+ items"],"photo":"photo-3.jpg"},{"type":"cta","headline":"Order *today*","sub":"Delivery across Abuja & Lagos"}]}
+Why it works: a short hook that names the benefit, the strongest product first and full frame, every title says what its photo shows, the range in one grid, three concrete reasons taken from the site, and a calm end card. The team photo is left out: it doesn't show what they sell. Write yours for this business in the same spirit; don't copy its words.
+Photos: refer to them by the exact file name given (e.g. "site-2.png"). Only "product" photos go in hook, product, showcase and grid scenes; a "venue" photo may only sit beside points, and only when no product photo is left; "people" and "flyer" photos never appear. Use each photo once while others are unused. With 3 or more product photos, at least 3 scenes must show one: people buy what they can see.
+Rules: use ONLY facts in the brief and the site text; never invent prices, discounts, ratings, stats or testimonials. Put each photo with words that describe what is IN it (look at the pictures); never caption a photo with a product it doesn't show. Lead with the photos that show what the business sells (for a restaurant, the dishes; for a shop, its products). Short, concrete, confident copy in plain English a shopper in their area would say. Accent: ${spec.palette || 'their brand colour, if stated; else one confident colour that suits the business'}. Mood: ${spec.mood}.`;
   const user: Msg = { role: 'user', content: [
     { type: 'text', text: `Business: ${spec.business}\nOffer: ${spec.offer}\nSelling points: ${spec.points.join(' | ') || '(none given)'}\nPrices: ${spec.prices.join(' | ') || '(none given: show no prices)'}\nArea: ${spec.area ?? '(not stated)'}\nCall to action (the button): ${spec.cta || 'Visit us'}\nBrief: ${o.brief}${o.siteText ? `\n\nTheir site says:\n${o.siteText}` : ''}\n\nPhotos you can use (by file name):${photos.length ? photos.map((p) => `\n- ${p.name}: ${p.about}${p.cut ? ' (a cut-out product shot)' : ''}`).join('') : ' none: use hook, list, points, statement and cta scenes only'}` },
     ...thumbs.flatMap((t) => [{ type: 'text' as const, text: t.name }, { type: 'image_url' as const, image_url: { url: `data:image/jpeg;base64,${t.jpg.toString('base64')}` } }]),
   ] };
-  const dryBoard = (): string => JSON.stringify({ font: 'bold', palette: { accent: '#f2b705', dark: '#151310', light: '#f7f3ea' }, scenes: [{ type: 'hook', eyebrow: spec.business, lines: ['Hungry?', 'We deliver'] }, ...(photos[0] ? [{ type: 'product', photo: photos[0].name, tag: 'Bestseller', title: spec.offer.slice(0, 30) }] : []), { type: 'points', title: 'Why us', points: spec.points.slice(0, 3).length >= 2 ? spec.points.slice(0, 3) : ['Fresh every day', 'Fast delivery'] }, { type: 'cta', headline: 'Order today' }] });
+  const dryBoard = (): string => JSON.stringify({ font: 'bold', palette: { accent: (spec.palette.match(/#[0-9a-f]{6}/i) ?? ['#c8102e'])[0] }, scenes: [{ type: 'hook', eyebrow: [spec.business, spec.area].filter(Boolean).join(' · '), lines: [spec.offer.split(/[,.;:]/)[0].slice(0, 22) || spec.business.slice(0, 22)] }, ...(photos[0] ? [{ type: 'product', photo: photos[0].name, title: spec.offer.slice(0, 34) }] : []), ...(spec.points.length >= 2 ? [{ type: 'points', title: spec.business.slice(0, 30), points: spec.points.slice(0, 3) }] : []), ...(spec.prices[0] ? [{ type: 'price', price: spec.prices[0] }] : []), { type: 'cta', headline: spec.cta || 'Visit us' }] });
   const board = (msgs: Msg[], why: string) => llm(job, 'producer', msgs, why, { model: MODELS.maker, maxTokens: 1600, json: true, maxUsd: 0.12, dry: dryBoard });
   // the music comes first: the scenes are cut on its beat
   let track: Track | undefined = pickTrack(spec.mood);
@@ -263,8 +266,8 @@ Rules: use ONLY facts in the brief and the site text; never invent prices, disco
   const total = () => Math.round(sb.scenes.reduce((a, x) => a + x.dur, 0) * 1000) / 1000;
   const file = writePromo(o.work, sb, { size: o.size, fps: o.fps, business: spec.business, logo, photos, files, music, bpm });
   let look = await review(job, spec.business, file, o.size, total());
-  if (look.problems.length) {
-    job.log('producer', 'revise', `${look.problems.length} notes from the review`);
+  for (let round = 1; round <= roundsFor(look.problems); round++) {
+    job.log('producer', 'revise', `round ${round}: ${look.problems.length} notes from the review`);
     raw = await board([{ role: 'system', content: system }, user, { role: 'assistant', content: raw }, { role: 'user', content: `The auditor looked at a still of every scene. Fix every note below and return the full corrected storyboard JSON only.\n- ${look.problems.join('\n- ')}` }], 'revise the storyboard');
     sb = cleanStoryboard(parseJson<Storyboard>(raw, { scenes: [] }), opts);
     writePromo(o.work, sb, { size: o.size, fps: o.fps, business: spec.business, logo, photos, files, music, bpm });
@@ -281,17 +284,27 @@ Rules: use ONLY facts in the brief and the site text; never invent prices, disco
 /** Score, render, package. */
 async function finish(job: Job, o: { notes?: string[]; spec: Spec; file: string; size: [number, number]; seconds: number; fps: number; work: string; look: Look; scene: string; what: string[]; track?: Track; tempo?: number; format?: Format; rewrite?: (size: [number, number], dir: string) => string }): Promise<Job> {
   const { spec, size, seconds, fps, look } = o;
-  let wav: Buffer | undefined;
-  if (o.track) {
+  let wav: Buffer | undefined, levelled = false;
+  if (o.track && o.rewrite) {
+    // a promo: the track aimed so its lift lands on the logo hit, one take, a real sound on every action the page
+    // animates (its __cues), levelled to about -15 LUFS with one gain
+    try {
+      const c = await reelCues(o.file, size);
+      const m = await promoMix({ track: o.track, seconds, payoff: c.payoff, cues: c.cues, seed: seconds * 1000 });
+      wav = m.wav; levelled = true;
+      job.log('producer', 'mix', `"${o.track.title}" from ${m.offset?.toFixed(2)} s${m.lift != null ? `, its lift on the logo at ${c.payoff?.toFixed(2)} s` : ''}; ${c.cues.length} sounds on the actions; ${m.lufs.toFixed(1)} LUFS, ${m.tp.toFixed(1)} dBTP`);
+    } catch (e: any) { job.log('producer', 'music', `mixing the track failed (${String(e?.message ?? e).slice(0, 60)}); composing one instead`); }
+  } else if (o.track) {
     // the scene's own whooshes and impacts (no synthesised music, no pitched bells to clash with the song) under the track
     job.log('producer', 'mix', `"${o.track.title}" from its first full-strength bar, with the scene's sound design underneath`);
     const sfx = await reelAudio(o.file, size, { musicLevel: 0, hitBells: false }).catch(() => undefined);
     wav = await trackAudio(o.track, seconds, { tempo: o.tempo, sfx }).catch((e) => { job.log('producer', 'music', `mixing the track failed (${String(e?.message ?? e).slice(0, 60)}); composing one instead`); return undefined; });
+    levelled = !!wav;
   }
   if (!wav) { job.log('producer', 'score', 'synthesising the soundtrack from the timeline'); wav = await reelAudio(o.file, size); }
   job.log('producer', 'render', `${Math.round(seconds * fps)} frames at ${size[0]}x${size[1]}`);
   const out = join(o.work, 'ad.mp4');
-  const r = await renderReel(o.file, size, out, { workers: 2, audio: wav, onProgress: (d, t) => { if (d % 150 === 0) job.log('producer', 'render', `${d} of ${t} frames`); } });
+  const r = await renderReel(o.file, size, out, { workers: 2, audio: wav, levelled, onProgress: (d, t) => { if (d % 150 === 0) job.log('producer', 'render', `${d} of ${t} frames`); } });
   const mp4 = readFileSync(out);
   if (mp4.length < 100_000) throw new Error('the render came out empty');
   const poster = await ffmpeg({ 'in.png': look.stills[Math.min(1, look.stills.length - 1)].png }, (f, p) => ['-i', f['in.png'], '-q:v', '3', p], 'jpg');
@@ -306,7 +319,7 @@ async function finish(job: Job, o: { notes?: string[]; spec: Spec; file: string;
         const size = [...FORMATS[f]] as [number, number];
         job.log('producer', 'render', `the ${f} version: ${Math.round(seconds * fps)} frames at ${size[0]}x${size[1]}`);
         const file = o.rewrite(size, dir), out2 = join(dir, 'ad.mp4');
-        const r2 = await renderReel(file, size, out2, { workers: 2, audio: wav });
+        const r2 = await renderReel(file, size, out2, { workers: 2, audio: wav, levelled });
         const buf = readFileSync(out2);
         if (buf.length < 100_000) throw new Error('the render came out empty');
         job.files.push({ name: `motion-ad-${f}.mp4`, content: buf });
@@ -329,13 +342,14 @@ async function finish(job: Job, o: { notes?: string[]; spec: Spec; file: string;
     o.track ? `- Music licence: ${MUSIC_LICENSE} Our sound design sits underneath, and the mix is levelled for social` : `- The music is composed for this ad from its own timeline (no licensing), mastered for social`,
     `## Checks`,
     `- The scene ran with ${r.errors.length ? `${r.errors.length} page warnings` : 'no page errors'} and lasts exactly ${(r.frames / r.fps).toFixed(1)} s`,
-    `- A vision model looked at a still of every scene${look.problems.length ? ' and its notes went back to the producer; ask for a revision if anything still looks off to you' : ': no problems found'}.`,
+    reviewLine('A still of every scene', look.problems),
     `- The audio was checked by loudness normalisation, not by ear. Have a listen.`,
     `## Changes`,
     `Ask for a revision with what to change: wording, colours, which product goes first, or length.`,
   ].join('\n\n');
   job.qa = { verdict: look.problems.length ? 'revise' : 'pass', notes: look.problems.join(' | ') || `${look.stills.length} scenes reviewed; rendered ${r.frames} frames`, model: `rules + ${MODELS.vision}` };
   job.deliverable += headsUp(o.notes ?? []);
+  await alertOwner(job, look.problems);
   job.status = 'delivered';
   job.save();
   return job;

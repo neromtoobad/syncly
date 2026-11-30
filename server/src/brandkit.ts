@@ -170,7 +170,8 @@ export async function brandKit(job: Job, o: { instagram?: string; website?: stri
         if (!kit.whatsapp && kit.bio && /whats\s?app|wa\.me|\bwa\b/i.test(kit.bio)) kit.whatsapp = kit.bio.match(/wa\.me\/(\d+)/)?.[1] ?? bioPhone;
         kit.phone = bizPhone ? `${u.public_phone_country_code ? `+${u.public_phone_country_code}` : ''}${bizPhone}` : bioPhone;
         const pic = u.profile_pic_url_hd ?? u.hd_profile_pic_url_info?.url ?? u.profile_pic_url;
-        if (pic) { const b = await getImage(pic); if (b) logoBufs.push(b); }
+        // an account with no picture of its own gets Instagram's grey silhouette, which is nobody's logo
+        if (pic && !u.has_anonymous_profile_picture) { const b = await getImage(pic); if (b && !(await isBlankAvatar(b).catch(() => false))) logoBufs.push(b); }
         // the posts people liked most are the best pictures of what they sell
         const nodes: any[] = (u.edge_owner_to_timeline_media?.edges ?? []).map((e: any) => e?.node).filter(Boolean);
         const ranked = [...nodes].sort((a, b) => (b.edge_liked_by?.count ?? b.edge_media_preview_like?.count ?? 0) - (a.edge_liked_by?.count ?? a.edge_media_preview_like?.count ?? 0));
@@ -256,6 +257,19 @@ function imgSize(b: Buffer): [number, number] | undefined {
   if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return [b.readUInt32BE(16), b.readUInt32BE(20)];
   if (b[0] === 0xff && b[1] === 0xd8) for (let i = 2; i < b.length - 9;) { if (b[i] !== 0xff) { i++; continue; } const m = b[i + 1]; if (m >= 0xc0 && m <= 0xc3) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; i += 2 + b.readUInt16BE(i + 2); }
   return undefined;
+}
+
+/** Instagram's default profile picture: a mid-grey silhouette on pale grey, with no colour and nothing dark. A real
+ *  black-and-white logo has dark ink; this has none. */
+export async function isBlankAvatar(buf: Buffer): Promise<boolean> {
+  const raw = await ffmpeg({ in: buf }, (f, o) => ['-i', f.in, '-vf', 'scale=24:24,format=rgb24', '-f', 'rawvideo', o], 'raw');
+  let lo = 255;
+  for (let i = 0; i + 2 < raw.length; i += 3) {
+    const [r, g, b] = [raw[i], raw[i + 1], raw[i + 2]];
+    if (Math.max(r, g, b) - Math.min(r, g, b) > 24) return false;
+    lo = Math.min(lo, r, g, b);
+  }
+  return lo > 90;
 }
 
 async function getImage(url: string): Promise<Buffer | undefined> {
