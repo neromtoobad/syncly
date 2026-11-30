@@ -21,6 +21,7 @@ export function copyOf(plan: Plan): { at: string; text: string }[] {
   const out: { at: string; text: string }[] = [
     { at: 'title', text: plan.title }, { at: 'description', text: plan.description }, { at: 'hero.eyebrow', text: plan.hero.eyebrow ?? '' },
     { at: 'hero.headline', text: plan.hero.headline }, { at: 'hero.sub', text: plan.hero.sub }, { at: 'whatsappText', text: plan.whatsappText },
+    { at: 'hero.label', text: plan.hero.label ?? '' }, { at: 'hero.wa', text: plan.hero.wa ?? '' },
   ];
   plan.sections.forEach((s, i) => {
     const p = `sections[${i}] (${s.kind})`;
@@ -31,6 +32,7 @@ export function copyOf(plan: Plan): { at: string; text: string }[] {
     if (s.kind === 'location' && s.note) out.push({ at: `${p}.note`, text: s.note });
     if (s.kind === 'faq') s.items.forEach((x, j) => out.push({ at: `${p}.items[${j}]`, text: `${x.q} ${x.a}` }));
     if (s.kind === 'cta') out.push({ at: `${p}`, text: `${s.headline} ${s.sub ?? ''}` });
+    if ((s.kind === 'steps' || s.kind === 'cta') && (s.label || s.wa)) out.push({ at: `${p}.label/wa`, text: `${s.label ?? ''} ${s.wa ?? ''}` });
   });
   return out.filter((c) => c.text.trim());
 }

@@ -97,45 +97,73 @@ export async function brandCandidates(images: { buf: Buffer; logo?: boolean }[])
 
 // ---------- the palette
 
-export type Palette = { bg: string; surface: string; ink: string; muted: string; line: string; brand: string; onBrand: string; brandInk: string; deep: string; onDeep: string; tint: string };
+export type Palette = {
+  bg: string; surface: string; ink: string; muted: string; line: string;
+  /** the action colour: the accent as a fill that its text reads on (kept as "brand" for older callers) */
+  brand: string; onBrand: string;
+  /** the accent as text: readable on the page ground (and on the light and dark blocks) */
+  brandInk: string; accentOnLight: string; accentOnDark: string;
+  deep: string; onDeep: string; tint: string;
+  /** a light block for dark pages (bone paper) and its ink */
+  paper: string; onPaper: string;
+};
+
+const chromaOf = (h: string) => rgbToOklch(fromHex(h))[1];
 
 /**
- * Five roles from one brand colour. The action colour is darkened until white text on it passes
- * 4.5:1; text colours are checked against the background they sit on.
+ * The one loud accent every page has (house rule: buttons, the ticker, list numbers and the closer carry it). The
+ * business's chosen colour when it is saturated enough; a muted one keeps its hue at a stronger chroma (a brown logo
+ * becomes rust, a beige one gold); a neutral one gives way to the most saturated photo colour, else the theme's own.
  */
-export function palette(brandHex: string, mode: 'light' | 'warm' | 'dark' = 'light', action: 'brand' | 'ink' = 'brand'): Palette {
-  const [L0, C0, H] = rgbToOklch(fromHex(brandHex));
-  const C = Math.max(0.08, Math.min(C0, 0.19));
-  const darkText = oklchToRgb(0.2, 0.03, H);
-  // The page itself is neutral paper (cream when warm, warm charcoal when dark): a red or pink brand
-  // colour taken from the photos must not turn the whole page pink. Only actions and accents carry it.
-  const NH = mode === 'light' ? H : mode === 'warm' ? 75 : 55;
-  const nc = mode === 'light' ? 0.004 : 0.013;
-  // A bright brand (yellow, lime, sky) keeps its colour and takes dark text; darker ones take white.
-  let onBrand: RGB = [255, 255, 255];
-  let brand = oklchToRgb(Math.min(Math.max(L0, 0.74), 0.88), C, H);
-  if (L0 < 0.72 || contrast(brand, darkText) < 7) {
-    let L = 0.6;
-    brand = oklchToRgb(L, C, H);
-    while (contrast(brand, onBrand) < 4.6 && L > 0.3) { L -= 0.02; brand = oklchToRgb(L, C, H); }
-  } else onBrand = darkText;
-  const bg = mode === 'dark' ? oklchToRgb(0.18, 0.012, NH) : oklchToRgb(mode === 'warm' ? 0.972 : 0.985, nc, NH);
-  const ink = mode === 'dark' ? oklchToRgb(0.95, 0.008, NH) : oklchToRgb(0.21, mode === 'warm' ? 0.014 : 0.02, mode === 'warm' ? 55 : H);
-  const muted = mode === 'dark' ? oklchToRgb(0.75, 0.012, NH) : oklchToRgb(0.47, 0.012, NH);
-  let brandInk = oklchToRgb(mode === 'dark' ? 0.78 : 0.42, C, H);
-  if (contrast(brandInk, bg) < 4.5) brandInk = oklchToRgb(mode === 'dark' ? 0.85 : 0.36, C, H);
-  if (action === 'ink') {
-    // near-black buttons and bands on light pages, near-white on dark ones; the brand colour stays in the accents
-    brand = mode === 'dark' ? oklchToRgb(0.93, 0.012, NH) : oklchToRgb(0.24, 0.018, mode === 'warm' ? 55 : H);
-    onBrand = mode === 'dark' ? oklchToRgb(0.2, 0.012, NH) : bg;
+export function pickAccent(brandHex: string | undefined, candidates: string[] = [], themeAccent = '#C4552B'): string {
+  const ok = (h?: string) => !!h && /^#[0-9a-f]{6}$/i.test(h);
+  if (ok(brandHex)) {
+    const [L, C, H] = rgbToOklch(fromHex(brandHex!));
+    if (C >= 0.1 && L >= 0.3 && L <= 0.93) return brandHex!;
+    if (C >= 0.05) return hex(oklchToRgb(Math.min(Math.max(L, 0.52), 0.68), 0.145, H));
   }
-  const neutralDeep = action === 'ink' || mode !== 'light';
+  const cand = candidates.filter(ok).find((c) => { const [L, C] = rgbToOklch(fromHex(c)); return C >= 0.1 && L >= 0.3 && L <= 0.92; });
+  return cand ?? themeAccent;
+}
+
+/**
+ * Every colour role from one accent and the theme's ground. The fill takes white text when that reads at 4.5:1, a
+ * bright one (gold, lime, yellow) takes dark text; accent text is darkened or lightened until it passes 4.5:1 on the
+ * ground it sits on. The ground itself stays neutral paper (or the theme's fixed paper): only accents carry hue.
+ */
+export function palette(accentHex: string, mode: 'light' | 'warm' | 'dark' = 'light', _action: 'brand' | 'ink' = 'brand', paperHex?: string): Palette {
+  const [L0, C0, H] = rgbToOklch(fromHex(accentHex));
+  const C = Math.max(0.11, Math.min(C0, 0.21));
+  const NH = mode === 'light' ? H : mode === 'warm' ? 75 : 50;
+  const nc = mode === 'light' ? 0.004 : 0.013;
+  const darkText = oklchToRgb(0.19, 0.03, H);
+  const white: RGB = [255, 255, 255];
+  // the fill
+  let fL = Math.min(Math.max(L0, 0.46), 0.86), fill = oklchToRgb(fL, C, H), onFill: RGB = white;
+  if (contrast(fill, white) < 4.5) {
+    if (contrast(fill, darkText) >= 5.2) onFill = darkText;
+    else { while (contrast(fill, white) < 4.5 && fL > 0.3) { fL -= 0.02; fill = oklchToRgb(fL, C, H); } }
+  }
+  // the grounds
+  const bg = paperHex ? fromHex(paperHex) : mode === 'dark' ? oklchToRgb(0.175, 0.013, NH) : oklchToRgb(mode === 'warm' ? 0.972 : 0.985, nc, NH);
+  const [bgL] = rgbToOklch(bg);
+  const ink = mode === 'dark' ? oklchToRgb(0.94, 0.014, 75) : oklchToRgb(0.2, mode === 'warm' ? 0.014 : 0.012, mode === 'warm' ? 55 : NH);
+  const muted = mode === 'dark' ? oklchToRgb(0.74, 0.014, NH) : oklchToRgb(Math.min(0.48, bgL - 0.44), 0.012, NH);
+  const deep = mode === 'dark' ? oklchToRgb(0.125, 0.012, NH) : oklchToRgb(0.2, Math.min(C, 0.03), H);
+  const onDeep = oklchToRgb(0.95, 0.013, 75);
+  const paper = oklchToRgb(0.95, 0.018, 80), onPaper = oklchToRgb(0.18, 0.014, 50);
+  const textOn = (ground: RGB, start: number, step: number) => { let L = start, c = oklchToRgb(L, C, H); while (contrast(c, ground) < 4.6 && L > 0.15 && L < 0.97) { L += step; c = oklchToRgb(L, C, H); } return c; };
+  const accentOnLight = textOn(bg[0] + bg[1] + bg[2] > 382 ? bg : paper, Math.min(L0, 0.55), -0.02);
+  const accentOnDark = textOn(mode === 'dark' ? bg : deep, Math.max(L0, 0.72), 0.02);
+  const surface = mode === 'dark' ? oklchToRgb(0.225, 0.014, NH) : oklchToRgb(Math.max(0.9, bgL - (paperHex ? 0.035 : 0.03)), mode === 'warm' ? 0.016 : 0.006, NH);
   return {
-    bg: hex(bg), ink: hex(ink), muted: hex(muted), brand: hex(brand), onBrand: hex(onBrand), brandInk: hex(brandInk),
-    surface: hex(mode === 'dark' ? oklchToRgb(0.23, 0.014, NH) : oklchToRgb(mode === 'warm' ? 0.94 : 0.955, mode === 'warm' ? 0.016 : 0.006, NH)),
-    line: hex(mode === 'dark' ? oklchToRgb(0.32, 0.012, NH) : oklchToRgb(0.885, mode === 'warm' ? 0.016 : 0.008, NH)),
-    deep: hex(neutralDeep ? oklchToRgb(0.23, 0.016, mode === 'warm' ? 55 : NH) : oklchToRgb(0.24, Math.min(C, 0.06), H)),
-    onDeep: hex(oklchToRgb(0.96, 0.012, NH)),
-    tint: hex(mode === 'dark' ? oklchToRgb(0.26, 0.02, NH) : oklchToRgb(mode === 'warm' ? 0.95 : 0.96, mode === 'warm' ? 0.02 : 0.012, mode === 'warm' ? 75 : H)),
+    bg: hex(bg), ink: hex(ink), muted: hex(muted), brand: hex(fill), onBrand: hex(onFill),
+    brandInk: hex(mode === 'dark' ? accentOnDark : accentOnLight), accentOnLight: hex(accentOnLight), accentOnDark: hex(accentOnDark),
+    surface: hex(surface),
+    line: hex(mode === 'dark' ? oklchToRgb(0.32, 0.012, NH) : oklchToRgb(Math.max(0.8, bgL - 0.1), mode === 'warm' ? 0.016 : 0.008, NH)),
+    deep: hex(deep), onDeep: hex(onDeep), paper: hex(paper), onPaper: hex(onPaper),
+    tint: hex(mode === 'dark' ? oklchToRgb(0.225, 0.016, NH) : oklchToRgb(Math.max(0.92, bgL - 0.025), mode === 'warm' ? 0.02 : 0.01, mode === 'warm' ? 75 : NH)),
   };
 }
+
+export { chromaOf };

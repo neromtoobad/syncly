@@ -10,6 +10,7 @@ import { DATA_DIR } from '../config.ts';
 import { renderSite } from './engine.ts';
 import { type Facts, type Item, type Notice, type Photo, parseHours } from './facts.ts';
 import { validatePlan, type Plan } from './plan.ts';
+import { pickAccent } from './color.ts';
 import { THEMES, type ThemeId } from './themes.ts';
 import { sanitizeBank, sanitizeLinks } from './links.ts';
 import { prepPhoto } from './photos.ts';
@@ -115,6 +116,8 @@ export function applyPatch(src: SiteSource, patch: SitePatch): { plan: Plan; fac
   const checked = validatePlan(plan, facts, src.photos, src.candidates);
   if (pp.brand && /^#[0-9a-fA-F]{6}$/.test(pp.brand)) checked.plan.brand = pp.brand.toUpperCase(); // the owner may pick any colour
   else checked.plan.brand = plan.brand;
+  // the accent follows the brand colour (a neutral one gives way to a saturated photo colour or the theme's)
+  checked.plan.accent = pickAccent(checked.plan.brand, src.candidates, THEMES[checked.plan.theme].accent);
   return { plan: checked.plan, facts, hidden, notes: checked.notes };
 }
 
@@ -133,14 +136,14 @@ const visible = (plan: Plan, hidden: string[]): Plan => ({ ...plan, sections: pl
 /** The page as it would look with this edit, for the editor's preview (photos resolve under the live site). */
 export function previewHtml(src: SiteSource, patch: SitePatch): string {
   const { plan, facts, hidden } = applyPatch(src, patch);
-  return renderSite(visible(plan, hidden), facts, src.photos, { url: src.url, share: shareOf(src.slug) }).html.replace(/<head([^>]*)>/i, `<head$1><base href="/s/${src.slug}/" target="_blank">`);
+  return renderSite(visible(plan, hidden), facts, src.photos, { url: src.url, share: shareOf(src.slug), candidates: src.candidates }).html.replace(/<head([^>]*)>/i, `<head$1><base href="/s/${src.slug}/" target="_blank">`);
 }
 
 /** The site's share card (made when it was built), used as its link preview. */
 const shareOf = (slug: string) => (existsSync(join(SITE(slug), 'share.png')) ? 'share.png' : undefined);
 
 function write(src: SiteSource) {
-  const r = renderSite(visible(src.plan, src.hidden), src.facts, src.photos, { url: src.url, share: shareOf(src.slug) });
+  const r = renderSite(visible(src.plan, src.hidden), src.facts, src.photos, { url: src.url, share: shareOf(src.slug), candidates: src.candidates });
   const dir = SITE(src.slug);
   mkdirSync(dir, { recursive: true }); // photos stay; only the page and the files about it are rewritten
   writeFileSync(join(dir, 'index.html'), r.html);
