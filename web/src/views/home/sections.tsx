@@ -20,15 +20,16 @@ const SHOWCASE: Record<string, string> = {
   website: 'Three live customer websites built by Syncly, on phones',
   'content-pack': 'One post designed for the feed, Stories and X',
   'ad-launch': 'Two sponsored ads with a Send message button',
-  'ad-campaign': 'Two sponsored ads with a Send message button',
+  'ad-campaign': 'Two sponsored ads with a Send message button, beside a frame from the promo video',
+  'content-kit': 'A studio shot of a dish with its price, a flyer with a WhatsApp button, and a designed post',
   'motion-ad': 'Frames from a promo video: the hook, a dish, the menu grid and the order card',
   flyers: 'A WhatsApp Status flyer, an Instagram flyer and an A4 flyer with a WhatsApp QR code',
   'product-photos': 'A phone photo of a dish, and the ready-to-sell copy with its price and WhatsApp number',
   'get-found': 'A Google Maps rank grid beside three findings',
   'money-report': 'A money chart from a bank statement beside three findings',
-  'money-desk': 'A money chart from a bank statement beside three findings',
+  'money-desk': 'Money in and out by month from a bank statement, beside three prices for a freezer with a seller check',
   'find-customers': 'Three local businesses, each with a WhatsApp message ready',
-  'get-customers': 'Three local businesses with a WhatsApp message ready, beside your Google Maps position',
+  'get-customers': 'Where you show on Google Maps, beside three local businesses with a WhatsApp message ready',
   'buy-smart': 'Three offers for a chest freezer, each with a seller check',
 };
 
@@ -74,12 +75,12 @@ export function Preview({ id }: { id: string }) {
 
 // ---------------------------------------------------------------- 01 · what we do
 
-const DEPTS: [string, string][] = [['all', 'Everything'], ['Marketing', 'Marketing'], ['Sales & Research', 'Find customers'], ['Money', 'Money'], ['Buying', 'Buying']];
+// The five, in the order a business usually needs them; the first two are shown large.
+const ORDER = ['website', 'ad-campaign', 'content-kit', 'get-customers', 'money-desk'];
+const rank = (id: string) => (ORDER.indexOf(id) + 1 || ORDER.length + 1);
 
 export function WhatWeDo({ services }: { services: Service[] }) {
-  const [dept, setDept] = useState('all');
-  const live = services.filter((s) => s.live);
-  const shown = live.filter((s) => dept === 'all' || s.dept === dept);
+  const shown = services.filter((s) => s.live).sort((a, b) => rank(a.id) - rank(b.id));
   // This section appears once the services load, after the browser has already tried to jump to #services.
   const ref = useRef<HTMLElement>(null);
   useEffect(() => { if (location.hash === '#services') ref.current?.scrollIntoView({ block: 'start' }); }, []);
@@ -89,7 +90,6 @@ export function WhatWeDo({ services }: { services: Service[] }) {
         <span className="label"><span className="n">01</span>What we do</span>
         <SplitLines text="The five jobs a small business needs most. Done properly." />
         <Rv as="p" className="lede">Pick a job, fill a short form, and a team of AI agents does it in minutes. You see the price before anything starts and only pay if you accept the work.</Rv>
-        <div className="ww__tabs" role="tablist">{DEPTS.filter(([k]) => k === 'all' || live.some((s) => s.dept === k)).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={dept === k} className={`chip click${dept === k ? ' on' : ''}`} onClick={() => setDept(k)}>{l}</button>)}</div>
       </div>
       <div className="ww__grid">
         {shown.map((s) => (
