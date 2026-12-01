@@ -197,7 +197,7 @@ export default function Hire({ service }: { service: string }) {
     </label>
   );
 
-  if (data && !s) return <main className="wrap section center"><h1 className="h1">We don't do that one.</h1><p className="lede" style={{ marginTop: 12 }}>Syncly now does 7 things for businesses, and does them properly.</p><p style={{ margin: '14px 0 24px' }}><Link href="/#services" className="btn secondary">See the services</Link></p></main>;
+  if (data && (!s || !s.live)) return <main className="wrap section center"><h1 className="h1">We don't do that one.</h1><p className="lede" style={{ marginTop: 12 }}>Syncly now does 5 things for businesses, and does them properly.</p><p style={{ margin: '14px 0 24px' }}><Link href="/#services" className="btn secondary">See the services</Link></p></main>;
   if (!s) return <main className="wrap section"><div className="skel" style={{ height: 420 }} /></main>;
 
   async function getQuote(details?: Details) {

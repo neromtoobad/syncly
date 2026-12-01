@@ -10,8 +10,8 @@ const serif = Instrument_Serif({ weight: '400', style: ['normal', 'italic'], sub
 const hand = Caveat({ subsets: ['latin'], weight: ['500', '700'], variable: '--font-hand', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: { default: 'Syncly · Your business’s AI team, every job $1', template: '%s · Syncly' },
-  description: 'Websites, flyers, promo videos, ads, product photos, new customers and a money report, done by AI agents for $1 a job. Pay in naira or USDC, only if you accept. An AI CFO holds your payment in escrow on Arc.',
+  title: { default: 'Syncly · Your business’s AI team', template: '%s · Syncly' },
+  description: 'A website, ads with a promo video, product photos and posts, new customers and a money report, done by AI agents at a fixed price. Pay in naira or USDC, only if you accept. An AI CFO holds your payment in escrow on Arc.',
   icons: { icon: '/favicon.svg' },
 };
 export const viewport: Viewport = { themeColor: '#FBF9F4' };

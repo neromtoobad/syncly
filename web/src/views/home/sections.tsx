@@ -5,10 +5,10 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Rv, SplitLines } from '@/components/scroll.tsx';
-import { NGN_PER_USD, type Service } from '@/lib.tsx';
+import { FROM_USD, nairaPrice, type Service } from '@/lib.tsx';
 
 const Arrow = () => <span className="pill__ic">→</span>;
-const naira = (usd: number) => `₦${(Math.round((usd * NGN_PER_USD) / 50) * 50).toLocaleString('en-NG')}`;
+const naira = nairaPrice;
 
 // ---------------------------------------------------------------- a small picture of what each service delivers
 
@@ -87,7 +87,7 @@ export function WhatWeDo({ services }: { services: Service[] }) {
     <section className="ww wrap" id="services" ref={ref}>
       <div className="ww__head">
         <span className="label"><span className="n">01</span>What we do</span>
-        <SplitLines text="Everything a small business needs done. $1 each." />
+        <SplitLines text="The five jobs a small business needs most. Done properly." />
         <Rv as="p" className="lede">Pick a job, fill a short form, and a team of AI agents does it in minutes. You see the price before anything starts and only pay if you accept the work.</Rv>
         <div className="ww__tabs" role="tablist">{DEPTS.filter(([k]) => k === 'all' || live.some((s) => s.dept === k)).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={dept === k} className={`chip click${dept === k ? ' on' : ''}`} onClick={() => setDept(k)}>{l}</button>)}</div>
       </div>
@@ -146,13 +146,13 @@ export function PayYourWay() {
       <div className="py__grid">
         <Rv className="py__card">
           <span className="mono py__k">Naira</span>
-          <b className="py__big">≈ {naira(1)}</b>
+          <b className="py__big">from {naira(FROM_USD)}</b>
           <p>Pay by <b>bank transfer or card</b> through Bachs, like paying any business. No wallet, no crypto.</p>
           <span className="py__fine">Our naira desk on Arc puts the money for your job into escrow for you.</span>
         </Rv>
         <Rv className="py__card" delay={0.08}>
           <span className="mono py__k">USDC</span>
-          <b className="py__big">$1</b>
+          <b className="py__big">from ${FROM_USD}</b>
           <p>Pay <b>from your own wallet</b> on Arc. USDC on another chain? Bring it over in a minute with <Link href="/arc">Get USDC</Link>.</p>
           <span className="py__fine">Works with MetaMask, Rabby, Coinbase Wallet and other wallets.</span>
         </Rv>
@@ -176,9 +176,9 @@ const QA: [string, React.ReactNode][] = [
   ['Do I need crypto?', <>No. Pay in naira by bank transfer or card. If you already hold USDC, you can pay with that instead.</>],
   ['What if I don’t like the work?', <>Ask for one free revision with what to change, or reject it: you get your money back in full, plus a bond the CFO put up when it took your job.</>],
   ['How fast is it?', <>Most jobs are done in 2 to 5 minutes. You can watch the team work on your job page while it happens.</>],
-  ['Is it really $1?', <>Yes. Every service is $1 (about {naira(1)}) while we grow. You always see the exact price before you pay.</>],
+  ['What does it cost?', <>A fixed price per job, from {naira(FROM_USD)}; each one is on its card above. You see the exact price before anything starts, and pay only if you accept.</>],
   ['Who does the work?', <>A team of AI agents, each with one job: one finds things, one reads, one writes, one designs, one checks. A separate AI audits the work before it reaches you, and every step is shown on your job page.</>],
-  ['Is my information private?', <>Your full-quality files unlock only when you accept. Bank statements for a Money Report are deleted once you accept or reject the report, and the report opens only from the private link in your email.</>],
+  ['Is my information private?', <>Your full-quality files unlock only when you accept. Bank statements for a Money Desk are deleted once you accept or reject the report, and the report opens only from the private link in your email.</>],
 ];
 
 export function Questions() {
@@ -188,7 +188,7 @@ export function Questions() {
         <div>
           <span className="label"><span className="n">09</span>Questions</span>
           <SplitLines text="Before you order." />
-          <Rv as="p" className="lede">Still unsure? <Link href="/docs/faq">Read the full FAQ</Link>, or order the $1 job you need most and see for yourself.</Rv>
+          <Rv as="p" className="lede">Still unsure? <Link href="/docs/faq">Read the full FAQ</Link>, or order the job you need most and see for yourself.</Rv>
         </div>
         <div className="qa-s__list">{QA.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
       </div>

@@ -52,7 +52,7 @@ export const SERVICES: Record<string, Runnable> = {
 /** The menu: what a business would otherwise pay an agency or a freelancer for, plus research it can order in a sentence. */
 export const CATALOG = [
   {
-    id: 'money-desk', name: 'Money Desk', dept: 'Money', live: true, priceUsd: 1, listedCostUsd: 0.6, etaMin: 6,
+    id: 'money-desk', name: 'Money Desk', dept: 'Money', live: true, priceUsd: 4, listedCostUsd: 0.6, etaMin: 6,
     tagline: 'Upload your bank statement: where your money goes, what to do this month, and where the things you buy every month are cheaper.',
     youGet: ['Your statement read line by line and reconciled to its own balances, to the naira', 'Money in and out by month, where it goes, who pays you most, who you pay most, and the bank charges you can cut', '5 things to do this month, every figure traced to your statement', 'The 3 things you buy again and again, priced against the market, delivered, with the saving a month', 'A RED / AMBER / GREEN check on a seller you are about to pay', 'A 2-page PDF to keep or show a lender, and a spreadsheet of every transaction'],
     team: ['analyst', 'scout', 'reader', 'investigator', 'auditor', 'writer', 'producer', 'messenger'],
@@ -67,28 +67,28 @@ export const CATALOG = [
   },
   {
     // The free first website ran during launch week; it's off now, and FREE_FIRST_WEBSITE=1 turns it back on.
-    id: 'website', name: 'Business Website', dept: 'Marketing', live: true, freeFirst: process.env.FREE_FIRST_WEBSITE === '1', priceUsd: 1, listedCostUsd: 0.7, etaMin: 2,
+    id: 'website', name: 'Business Website', dept: 'Marketing', live: true, freeFirst: process.env.FREE_FIRST_WEBSITE === '1', priceUsd: 10, listedCostUsd: 0.7, etaMin: 2,
     tagline: 'A professional website for your business, built from your Google listing and Instagram, live today.',
     youGet: ['A site in one of 7 designed themes, in a colour taken from your own photos, live at a link today', 'Your menu or prices, real Google reviews and your best photos (flyers are left out)', 'WhatsApp on every screen, live "open now" hours, map and directions', 'Every price and phone number checked against your sources; reviewed on a phone and a laptop', 'Search-ready, and the files to host anywhere with your own domain'],
     team: ['researcher', 'scout', 'reader', 'analyst', 'illustrator', 'auditor', 'messenger'],
     example: 'A website for Tolu’s Small Chops in Surulere, Lagos. WhatsApp 0803 555 0142, Instagram @tolussmallchops',
   },
   {
-    id: 'content-kit', name: 'Content Kit', dept: 'Marketing', live: true, priceUsd: 1, listedCostUsd: 0.75, etaMin: 5,
+    id: 'content-kit', name: 'Content Kit', dept: 'Marketing', live: true, priceUsd: 6, listedCostUsd: 0.75, etaMin: 5,
     tagline: 'Product photos, a flyer and a week of designed posts with captions, all from 1–3 phone photos of what you sell.',
     youGet: ['5 product shots from your own photos: 2 on pure white for Jumia and Jiji, 3 in real-life settings for Instagram, WhatsApp and TikTok', 'A flyer or price list for WhatsApp Status, an Instagram post and A4 print, with a QR code to your WhatsApp', '4 designed posts, each in feed and story size, set on your own product photos with your logo and how to order', '7 days of captions for Instagram, WhatsApp Status and TikTok/Facebook', 'Prices and claims only from your order form or your own Instagram captions, each one shown with where it came from', 'Every shot checked beside your photo and every design checked for cut-off or overlapping text before delivery'],
     team: ['reader', 'analyst', 'illustrator', 'writer', 'auditor', 'messenger'],
     example: 'A content kit for Tolu’s Small Chops: party trays from ₦25,000, order on WhatsApp 0803 555 0142',
   },
   {
-    id: 'content-pack', name: 'Social Media Posts', dept: 'Marketing', live: true, priceUsd: 1, listedCostUsd: 1.1, etaMin: 3,
+    id: 'content-pack', name: 'Social Media Posts', dept: 'Marketing', live: false, priceUsd: 1, listedCostUsd: 1.1, etaMin: 3,
     tagline: 'A week of posts written for Instagram, Stories, TikTok, X, Snapchat, WhatsApp Status and Facebook, with designs in every size.',
     youGet: ['The content styles pulling views in your niche right now, each backed by real posts and their numbers', 'What your own account shows: what worked and what didn’t', '7 posts in your voice, each written for Instagram, Stories, TikTok, X, Snapchat, WhatsApp Status and Facebook', '3 designed posts in every size: feed, vertical and X', 'Checked: every example is real, no invented claims'],
     team: ['researcher', 'reader', 'scout', 'analyst', 'writer', 'illustrator', 'auditor', 'messenger'],
     example: 'Content for Tolu’s Small Chops in Lagos, Instagram @tolussmallchops',
   },
   {
-    id: 'ad-campaign', name: 'Ad Campaign', dept: 'Marketing', live: true, priceUsd: 1, listedCostUsd: 0.6, etaMin: 9,
+    id: 'ad-campaign', name: 'Ad Campaign', dept: 'Marketing', live: true, priceUsd: 8, listedCostUsd: 0.6, etaMin: 9,
     tagline: 'Ads ready to run on Instagram, Facebook and TikTok: 3 designed ads, a promo video in every shape, the copy and a 7-day budget plan.',
     youGet: ['3 ads, each on a different reason to buy, in feed and Story sizes, set on your own product photos with your logo, price and how to order', 'A 12–24 s promo video of your products in vertical, square and landscape, cut on the beat to licensed music', 'Primary text, headlines and TikTok captions for every ad, ready to paste', 'Who to target, your budget split into a 7-day test, when to stop or scale, and step-by-step setup', 'Already boosting? Send a screenshot and we tell you what to change', 'Every price and claim checked against your order, and every ad and video scene checked for cut-off text and the wrong photo before delivery'],
     team: ['researcher', 'scout', 'analyst', 'writer', 'illustrator', 'producer', 'auditor', 'messenger'],
@@ -102,28 +102,28 @@ export const CATALOG = [
     example: 'Ads for Tolu’s Small Chops party trays, ₦25,000 for 20 guests, orders on WhatsApp 0803 555 0142, ₦5,000 a day',
   },
   {
-    id: 'motion-ad', name: 'Promo Video', dept: 'Marketing', live: true, priceUsd: 1, listedCostUsd: 0.9, etaMin: 6,
+    id: 'motion-ad', name: 'Promo Video', dept: 'Marketing', live: false, priceUsd: 1, listedCostUsd: 0.9, etaMin: 6,
     tagline: 'A short, eye-catching video of your products and offer for Reels, TikTok and WhatsApp Status, with music.',
     youGet: ['A 12–24 s motion video in all three shapes from one storyboard: vertical for Reels, TikTok and Status, square for the feed, landscape for YouTube and your website', 'Full-frame scenes of your products, your selling points and your call to action, cut on the beat', 'Your own photos, plus product pictures from your website', 'Licensed music for social media and online ads, with every scene change on the beat', 'Every scene reviewed for legibility before rendering'],
     team: ['researcher', 'reader', 'producer', 'auditor', 'messenger'],
     example: 'A 16 second vertical ad for Tolu’s Small Chops: party trays, ₦25,000 for 20 guests, order on WhatsApp 0803 555 0142',
   },
   {
-    id: 'flyers', name: 'Flyers & Price Lists', dept: 'Marketing', live: true, priceUsd: 1, listedCostUsd: 0.12, etaMin: 3,
+    id: 'flyers', name: 'Flyers & Price Lists', dept: 'Marketing', live: false, priceUsd: 1, listedCostUsd: 0.12, etaMin: 3,
     tagline: 'A promo flyer, price list, menu or announcement in your colours, ready for WhatsApp Status, Instagram and print.',
     youGet: ['Your flyer in two styles and two different layouts: bold on your brand colour, and clean on white', 'Sized for WhatsApp Status, an Instagram post, and A4 print (PDF) with a WhatsApp QR code customers can scan', 'Your logo, your photos, and your prices exactly as you wrote them', 'A button line with how to order: WhatsApp, call, DM or visit', 'Every design checked for cut-off text and typos before delivery'],
     team: ['writer', 'illustrator', 'auditor', 'messenger'],
     example: 'A price list for Tolu’s Small Chops: party trays from ₦25,000, order on WhatsApp 0803 555 0142',
   },
   {
-    id: 'product-photos', name: 'Product Photos', dept: 'Marketing', live: true, priceUsd: 1, listedCostUsd: 1.1, etaMin: 3,
+    id: 'product-photos', name: 'Product Photos', dept: 'Marketing', live: false, priceUsd: 1, listedCostUsd: 1.1, etaMin: 3,
     tagline: 'Your phone photos turned into about 8 professional product shots, sized for Instagram, WhatsApp and online stores.',
     youGet: ['About 8 shots from your own 1–3 photos, each in a different setting Nigerian buyers know, at exact sizes for Instagram, WhatsApp Status, Jumia, Jiji and Konga, and your website', 'Ready-to-sell copies with your price and WhatsApp number on them', 'Your product kept as it is: the label words, colours and shape are written down first, and every shot is held to them', 'Every shot checked beside your photo by a separate AI; one that changes your product is remade once, then left out', 'A before-and-after sheet, plus copies of your social shots with your own logo in the corner', 'All photos in one zip, with where to post each one'],
     team: ['analyst', 'illustrator', 'auditor', 'messenger'],
     example: 'Product photos of Adunni Naturals’ 250 g whipped shea body butter jar for Instagram, WhatsApp and Jumia, clean look',
   },
   {
-    id: 'get-customers', name: 'Get Customers', dept: 'Sales & Research', live: true, priceUsd: 1, listedCostUsd: 0.6, etaMin: 6,
+    id: 'get-customers', name: 'Get Customers', dept: 'Sales & Research', live: true, priceUsd: 5, listedCostUsd: 0.6, etaMin: 6,
     tagline: 'Who to message this week, with the message written, and whether customers who search can find you.',
     youGet: ['Up to 40 businesses likely to buy from you (or to send you customers), best fits first, each with a first message written from its real details and a one-tap WhatsApp link', 'People asking for what you sell right now, with links', 'Where you show on Google Maps from 5 spots around your shop, and who shows above you; not on Google yet? A 20-minute setup with your details filled in', 'Your Google profile checked line by line, with a new description and review replies to paste', 'What ChatGPT tells customers about you, every wrong fact quoted', 'This week’s 3 actions on one phone screen, and a tracker for every reply'],
     team: ['researcher', 'scout', 'reader', 'investigator', 'analyst', 'writer', 'auditor', 'messenger'],
