@@ -12,7 +12,8 @@ import { MODELS } from '../config.ts';
 import { HOSTS, llm, parseJson } from '../tools.ts';
 import { MAIL_BUDGET_USD, MAIL_HOST } from '../mail.ts';
 import { htmlToPng } from '../browser.ts';
-import { deleteStatements, readStatement } from '../statements.ts';
+import { readStatement } from '../statements.ts';
+import { parseStatement } from '../statement-parse.ts';
 import type { BusinessDetails } from '../details.ts';
 
 type Row = { date: string; desc: string; out: number; in: number; balance?: number };
@@ -51,8 +52,32 @@ export const moneyReport = {
 
   async run(brief: string, opts: { orderId?: string; details?: BusinessDetails } = {}): Promise<Job> {
     const job = new Job(this.id, brief, this.policy, opts.orderId);
-    const ids = opts.details?.statements ?? [];
     try {
+      const m = await moneyCore(job, brief, opts);
+      job.deliverable = m.md;
+      job.files.push(...m.files);
+      job.qa = m.qa;
+      job.status = 'delivered';
+    } catch (e: any) {
+      job.status = 'failed';
+      job.error = String(e?.message ?? e);
+      console.error('  ✗', job.error);
+    }
+    // The statements stay (in their own folder, never served) until the customer decides, so a revision can
+    // read them again; orders.ts deletes them on accept, reject or refund, and the sweep after 3 days at the latest.
+    job.save();
+    return job;
+  },
+};
+
+export type MoneyCore = Awaited<ReturnType<typeof moneyCore>>;
+
+/** The money report on a job that may do more after it (Money Desk): read, reconcile, label, compute, advise, QA.
+ *  Throws when the statement can't be read; everything else comes back, with the facts the advice was written from. */
+export async function moneyCore(job: Job, brief: string, opts: { details?: BusinessDetails } = {}) {
+  const ids = opts.details?.statements ?? [];
+  {
+    {
       if (!ids.length) throw new Error('No statement was attached to this order.');
       const biz = opts.details?.name ?? 'the business';
 
@@ -67,7 +92,21 @@ Copy amounts exactly as numbers (no currency signs or commas). One row per trans
       for (const id of ids) { const s = readStatement(id); if (s) (parts as any[]).push(s); }
       if (!parts.length) throw new Error('The statement files are gone (they are deleted 3 days after upload). Please order again with the statement.');
       let chunks = 0;
+      const readBy: string[] = [];
       for (const p of parts as any[]) {
+        // a PDF or CSV is read in code when it holds together (every row, exact, no model); the model reads the rest
+        const parsed = p.kind === 'text' ? parseStatement(p.text) : undefined;
+        if (parsed) {
+          const kind = parsed.method === 'csv' ? 'CSV' : 'PDF';
+          job.log('analyst', 'read', `${parsed.rows.length} transactions read in code from the ${parsed.header.bank ? `${parsed.header.bank} ` : ''}${kind}; the running balance agrees on ${parsed.checked - parsed.breaks} of ${parsed.checked} rows`);
+          readBy.push(`${parsed.rows.length} rows from the ${kind}, read in code`);
+          const h = parsed.header, later = !rows.length || (parsed.rows.at(-1)?.date ?? '') >= (rows.at(-1)?.date ?? '');
+          header = { ...h, ...Object.fromEntries(Object.entries(header).filter(([, v]) => v !== undefined)), ...(later && h.closing !== undefined ? { closing: h.closing } : {}), ...(later && h.to ? { to: h.to } : {}) };
+          rows.push(...parsed.rows);
+          continue;
+        }
+        if (p.kind === 'text') readBy.push('a statement read by the model (its layout was not one we read in code)');
+        else readBy.push('a screenshot read by the vision model');
         if (p.kind === 'text') {
           const lines = (p.text as string).split('\n').filter((l: string) => l.trim()).slice(0, 2400);
           for (let i = 0; i < lines.length; i += 110) {
@@ -135,7 +174,7 @@ Copy amounts exactly as numbers (no currency signs or commas). One row per trans
           { role: 'system', content: `Label bank transactions for ${biz} (${opts.details?.offer ?? 'a small business'}). For each, pick ONE category from this list exactly: ${CATS.join(' | ')}; and "who": the other party's name as it appears (a person or business), or "" if none. Money in from customers or sales is "Sales & customer payments"; transfers between the owner's own accounts are "Transfers from/to own accounts" (use the account holder name ${header.account ? `"${header.account}"` : ''} as a hint). "Bank charges & fees" are the avoidable ones: SMS alerts, transfer fees, card or account maintenance, ATM fees. Government levies go in "Taxes & levies": stamp duty, the ₦50 electronic money transfer levy (EMTL), VAT on fees, withholding tax. Reply JSON only: {"labels": [{"i": index, "cat": category, "who": name}]}` },
           { role: 'user', content: JSON.stringify(keys.slice(i, i + 120).map((k, j) => { const g = groups.get(k)!; return { i: i + j, desc: g.desc, direction: g.in > 0 && g.out === 0 ? 'in' : g.out > 0 && g.in === 0 ? 'out' : 'both', times: g.n }; })) },
         ], 'label the kinds of transaction', { model: MODELS.fast, maxTokens: 6000, json: true, maxUsd: 0.05,
-          dry: () => JSON.stringify({ labels: keys.slice(i, i + 120).map((k, j) => ({ i: i + j, cat: dryCat(groups.get(k)!.desc, groups.get(k)!.in > 0), who: groups.get(k)!.desc.split(' ').slice(-2).join(' ') })) }) }), {});
+          dry: () => JSON.stringify({ labels: keys.slice(i, i + 120).map((k, j) => ({ i: i + j, cat: dryCat(groups.get(k)!.desc, groups.get(k)!.in > 0), who: dryWho(groups.get(k)!.desc) })) }) }), {});
         for (const l of r.labels ?? []) { const k = keys[l.i]; if (k && (CATS as readonly string[]).includes(l.cat)) label.set(k, { cat: l.cat as Cat, who: String(l.who ?? '').slice(0, 60) }); }
       }
       const rowsL = clean.map((r) => { const k = norm(r.desc) || r.desc, l = label.get(k); return { ...r, cat: (l?.cat ?? (r.in > 0 ? 'Other money in' : 'Other spending')) as Cat, who: l?.who ?? '' }; });
@@ -230,47 +269,54 @@ Copy amounts exactly as numbers (no currency signs or commas). One row per trans
         stray.length ? `${stray.length} figure${stray.length === 1 ? '' : 's'} in the advice could not be traced to the statement and ${stray.length === 1 ? 'was' : 'were'} flagged` : '',
       ].filter(Boolean);
       job.log('auditor', 'check', issues.length ? issues.join('; ') : 'totals reconcile; every row labelled; every figure in the advice traced to the statement');
-      job.qa = { verdict: rec.ok && !stray.length ? 'pass' : 'revise', notes: issues.join(' | ') || rec.note, model: 'reconciliation + rules' };
+      const qa: Job['qa'] = { verdict: rec.ok && !stray.length ? 'pass' : 'revise', notes: issues.join(' | ') || rec.note, model: 'reconciliation + rules' };
 
       // 7. Chart, spreadsheet, report
+      const files: { name: string; content: string | Buffer }[] = [];
       const chart = await htmlToPng(chartHtml(byMonth, spendCats.slice(0, 7), cur, sumIn, sumOut), 1080, 1350).catch(() => undefined);
-      if (chart) job.files.push({ name: 'money-chart.png', content: chart });
+      if (chart) files.push({ name: 'money-chart.png', content: chart });
       const header2 = ['date', 'description', 'money in', 'money out', 'balance', 'category', 'other party'];
-      job.files.push({ name: 'transactions.csv', content: [header2.join(','), ...rowsL.map((r) => [r.date, r.desc, r.in || '', r.out || '', r.balance ?? '', r.cat, r.who].map(csvCell).join(','))].join('\n') + '\n' });
+      files.push({ name: 'transactions.csv', content: [header2.join(','), ...rowsL.map((r) => [r.date, r.desc, r.in || '', r.out || '', r.balance ?? '', r.cat, r.who].map(csvCell).join(','))].join('\n') + '\n' });
       const pct = (v: number) => `${Math.round((v / Math.max(1, sumOut)) * 100)}%`;
-      job.deliverable = [
-        `# Money report: ${biz}`,
-        `**${facts.period}** · ${rowsL.length} transactions${header.bank ? ` · ${header.bank}` : ''} · ${rec.ok ? 'reconciled ✓' : 'not fully reconciled'}`,
-        adv.summary,
-        `| | Amount |\n|---|---|\n| Money in (not counting your own transfers) | ${money(sumIn, cur)} |\n| Money out (not counting your own transfers) | ${money(sumOut, cur)} |\n| Net | ${sumIn - sumOut < 0 ? '−' : ''}${money(Math.abs(sumIn - sumOut), cur)} |\n| From sales and customers | ${money(salesIn, cur)} |\n| Bank charges you can cut | ${money(charges, cur)} (about ${about(perMonth(charges) * 12, cur)} a year) |\n| Government levies (stamp duty, EMTL, VAT on fees) | ${money(levies, cur)} |\n| Between your own accounts (left out above) | in ${money(ownIn, cur)} · out ${money(ownOut, cur)} |${runwayDays !== undefined ? `\n| Days your closing balance lasts at this spending | about ${runwayDays} |` : ''}${lowest ? `\n| Lowest balance | ${money(lowest.balance!, cur)} on ${lowest.date} |` : ''}`,
-        `## What the CFO sees`, ...adv.findings.map((f) => `- ${f}`),
-        `## What to do this month`, ...adv.actions.map((a, i) => `${i + 1}. ${a}`),
-        `## By month`, `| Month | In | Out | Net |\n|---|---|---|---|\n` + byMonth.map((x) => `| ${monthName(x.m)} | ${money(x.in, cur)} | ${money(x.out, cur)} | ${x.in - x.out < 0 ? '−' : ''}${money(Math.abs(x.in - x.out), cur)} |`).join('\n'),
-        `## Where the money went`, `| Category | Amount | Share |\n|---|---|---|\n` + spendCats.map(([c, v]) => `| ${c} | ${money(v, cur)} | ${pct(v)} |`).join('\n'),
-        customers.length ? `## Who pays you most\n\n` + customers.map(([w, v]) => `- ${w}: ${money(v, cur)}`).join('\n') : '',
-        suppliers.length ? `## Who you pay most\n\n` + suppliers.map(([w, v]) => `- ${w}: ${money(v, cur)}`).join('\n') : '',
-        lapsed.length ? `## Customers who stopped paying\n\nThey paid you earlier in this period but not in ${monthName(lastMonth)}: worth a message.\n\n` + lapsed.map(([w, p]) => `- ${w}: ${money(p.total, cur)} before, last in ${monthName([...p.months].sort().at(-1)!)}`).join('\n') : '',
-        recurring.length ? `## Paid every month\n\n` + recurring.map((r) => `- ${r.who}: about ${about(r.avg, cur)} (${r.months} months)`).join('\n') : '',
-        `## How it was checked`,
-        `- ${rec.ok ? 'Reconciled' : 'Reconciliation'}: ${rec.note}.`,
-        `- Transfers between your own accounts are left out of money in and out, so they don't look like income or spending.`,
-        `- Every figure here is computed from the statement; the AI only read the rows and labelled them, and wrote the advice from the computed figures.${stray.length ? ` ${stray.length} figure${stray.length === 1 ? '' : 's'} in the advice didn't match the statement exactly; treat ${stray.length === 1 ? 'it' : 'them'} with care.` : ''}`,
-        `- \`transactions.csv\` has every transaction with its category, so you can check or change any of them.`,
-        `- Your statement files are deleted as soon as you accept or reject this report (and after 3 days at the latest); until then they're kept only so a revision can re-read them. This report opens only from the private link in your email.`,
-        issues.length ? `> Notes: ${issues.join('; ')}` : '',
-      ].filter(Boolean).join('\n\n');
-      job.status = 'delivered';
-    } catch (e: any) {
-      job.status = 'failed';
-      job.error = String(e?.message ?? e);
-      console.error('  ✗', job.error);
+      const S = {
+        title: `# Money report: ${biz}`,
+        line: `**${facts.period}** · ${rowsL.length} transactions${header.bank ? ` · ${header.bank}` : ''} · ${rec.ok ? 'reconciled ✓' : 'not fully reconciled'}`,
+        summary: adv.summary,
+        tiles: `| | Amount |\n|---|---|\n| Money in (not counting your own transfers) | ${money(sumIn, cur)} |\n| Money out (not counting your own transfers) | ${money(sumOut, cur)} |\n| Net | ${sumIn - sumOut < 0 ? '−' : ''}${money(Math.abs(sumIn - sumOut), cur)} |\n| From sales and customers | ${money(salesIn, cur)} |\n| Bank charges you can cut | ${money(charges, cur)} (about ${about(perMonth(charges) * 12, cur)} a year) |\n| Government levies (stamp duty, EMTL, VAT on fees) | ${money(levies, cur)} |\n| Between your own accounts (left out above) | in ${money(ownIn, cur)} · out ${money(ownOut, cur)} |${runwayDays !== undefined ? `\n| Days your closing balance lasts at this spending | about ${runwayDays} |` : ''}${lowest ? `\n| Lowest balance | ${money(lowest.balance!, cur)} on ${lowest.date} |` : ''}`,
+        sees: [`## What the CFO sees`, ...adv.findings.map((f) => `- ${f}`)],
+        todo: [`## What to do this month`, ...adv.actions.map((a, i) => `${i + 1}. ${a}`)],
+        byMonth: [`## By month`, `| Month | In | Out | Net |\n|---|---|---|---|\n` + byMonth.map((x) => `| ${monthName(x.m)} | ${money(x.in, cur)} | ${money(x.out, cur)} | ${x.in - x.out < 0 ? '−' : ''}${money(Math.abs(x.in - x.out), cur)} |`).join('\n')],
+        where: [`## Where the money went`, `| Category | Amount | Share |\n|---|---|---|\n` + spendCats.map(([c, v]) => `| ${c} | ${money(v, cur)} | ${pct(v)} |`).join('\n')],
+        customers: customers.length ? `## Who pays you most\n\n` + customers.map(([w, v]) => `- ${w}: ${money(v, cur)}`).join('\n') : '',
+        suppliers: suppliers.length ? `## Who you pay most\n\n` + suppliers.map(([w, v]) => `- ${w}: ${money(v, cur)}`).join('\n') : '',
+        lapsed: lapsed.length ? `## Customers who stopped paying\n\nThey paid you earlier in this period but not in ${monthName(lastMonth)}: worth a message.\n\n` + lapsed.map(([w, p]) => `- ${w}: ${money(p.total, cur)} before, last in ${monthName([...p.months].sort().at(-1)!)}`).join('\n') : '',
+        recurring: recurring.length ? `## Paid every month\n\n` + recurring.map((r) => `- ${r.who}: about ${about(r.avg, cur)} (${r.months} months)`).join('\n') : '',
+        checked: [
+          `## How it was checked`,
+          `- ${rec.ok ? 'Reconciled' : 'Reconciliation'}: ${rec.note}.`,
+          `- Transfers between your own accounts are left out of money in and out, so they don't look like income or spending.`,
+          `- How the rows were read: ${[...new Set(readBy)].join('; ')}. ${readBy.every((x) => x.endsWith('read in code')) ? 'No AI transcribed any row.' : 'Rows the model read are checked by the same reconciliation.'}`,
+          `- Every figure here is computed from the statement; the AI only labelled the kinds of transaction and wrote the advice from the computed figures.${stray.length ? ` ${stray.length} figure${stray.length === 1 ? '' : 's'} in the advice didn't match the statement exactly; treat ${stray.length === 1 ? 'it' : 'them'} with care.` : ''}`,
+          `- \`transactions.csv\` has every transaction with its category, so you can check or change any of them.`,
+          `- Your statement files are deleted as soon as you accept or reject this report (and after 3 days at the latest); until then they're kept only so a revision can re-read them. This report opens only from the private link in your email.`,
+        ],
+        notes: issues.length ? `> Notes: ${issues.join('; ')}` : '',
+      };
+      const md = Object.values(S).flat().filter(Boolean).join('\n\n');
+      // what Money Desk needs to price the regular buying: each supplier's narrations and monthly spend
+      const supplierSpend = [...new Set(realOut.filter((r) => r.who && ['Stock & suppliers', 'Power, fuel & utilities', 'Transport & logistics', 'Other spending'].includes(r.cat)).map((r) => r.who))].map((who) => {
+        const list = realOut.filter((r) => r.who === who);
+        const total = list.reduce((a, r) => a + r.out, 0);
+        return { who, cat: list[0].cat, total, perMonth: perMonth(total), times: list.length, months: new Set(list.map((r) => monthOf(r.date))).size, payments: list.map((r) => ({ date: r.date, amount: r.out, desc: r.desc })) };
+      }).sort((a, b) => b.total - a.total).slice(0, 8);
+      return {
+        md, S, files, qa, facts, adv, rec, issues, stray, cur, biz, header, readBy: [...new Set(readBy)],
+        byMonth, spendCats, customers, suppliers, recurring, lapsed, lowest, charges, levies, runwayDays, closingBal, sumIn, sumOut, salesIn, ownIn, ownOut,
+        perMonth, rows: rowsL, supplierSpend, lastMonth,
+      };
     }
-    // The statements stay (in their own folder, never served) until the customer decides, so a revision can
-    // read them again; orders.ts deletes them on accept, reject or refund, and the sweep after 3 days at the latest.
-    job.save();
-    return job;
-  },
-};
+  }
+}
 
 const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** The chart, sized for a phone (1080×1350, the shape of an Instagram post): the three totals, money in and out by
@@ -316,9 +362,18 @@ function dryChunk(i: number) {
   ];
   return { header: { bank: 'GTBank', account: 'TOLU SMALL CHOPS', currency: 'NGN', from: '2026-08-01', to: '2026-09-30', opening: 120000, closing: 132200 }, rows };
 }
+function dryWho(desc: string): string {
+  const d = desc.toUpperCase();
+  return d.match(/TRF (?:TO|FROM) (?:SELF\b.*|([^/]+))/)?.[1]?.trim() ?? (/POS|TERMINAL/.test(d) ? 'POS SETTLEMENTS' : /AIRTIME MTN/.test(d) ? 'MTN' : '');
+}
 function dryCat(desc: string, isIn: boolean): Cat {
   const d = desc.toUpperCase();
-  if (/SMS|CHARGE|STAMP|FEE/.test(d)) return 'Bank charges & fees';
+  if (/LEVY|STAMP DUTY/.test(d)) return 'Taxes & levies';
+  if (/SMS|CHARGE|FEE|MAINTENANCE/.test(d)) return 'Bank charges & fees';
+  if (/SALARY|WAGE/.test(d)) return 'Staff & wages';
+  if (/ATM|WDL|WITHDRAW/.test(d)) return 'Cash withdrawals';
+  if (/REVERSAL/.test(d)) return 'Refunds & reversals';
+  if (/RICE|OIL|GAS|PACK/.test(d)) return 'Stock & suppliers';
   if (/RENT/.test(d)) return 'Rent & premises';
   if (/AIRTIME|DATA/.test(d)) return 'Airtime, data & subscriptions';
   if (/SELF/.test(d)) return isIn ? 'Transfers from own accounts' : 'Transfers to own accounts';

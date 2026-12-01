@@ -198,6 +198,24 @@ export async function htmlToPng(html: string, width: number, height: number): Pr
   } finally { await browser.close(); }
 }
 
+/** A multi-page A4 document (each page a `.page` element 210×297 mm) to PDF, plus a PNG of the first page for the
+ *  report screen. `overflow` lists the pages whose content runs past the bottom, so the caller can tighten them. */
+export async function htmlToPdf(html: string): Promise<{ pdf: Buffer; pages: Buffer[]; overflow: number[] }> {
+  const browser = await launch();
+  try {
+    const page = await guard(await browser.newPage(), { net: 'web' });
+    await page.setViewport({ width: 794, height: 1123, deviceScaleFactor: 2 });
+    await page.setContent(html, { waitUntil: 'load', timeout: 30_000 }).catch(() => undefined);
+    await page.evaluate(() => (document as any).fonts?.ready);
+    const overflow: number[] = await page.evaluate(() => [...document.querySelectorAll('.page')].map((p, i) => ((p as HTMLElement).scrollHeight > (p as HTMLElement).clientHeight + 1 ? i + 1 : 0)).filter(Boolean));
+    const pdf = Buffer.from(await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true, margin: { top: 0, right: 0, bottom: 0, left: 0 } }));
+    const n: number = await page.evaluate(() => document.querySelectorAll('.page').length);
+    const pages: Buffer[] = [];
+    for (let i = 0; i < Math.max(1, n); i++) pages.push(Buffer.from(await page.screenshot({ type: 'png', clip: { x: 0, y: i * 1123, width: 794, height: 1123 }, captureBeyondViewport: true })));
+    return { pdf, pages, overflow };
+  } finally { await browser.close(); }
+}
+
 /** A poster page (site/poster.ts) to a print PDF at its exact size, or a PNG at `scale`× for sharing. */
 export async function renderPoster(html: string, w: number, h: number, kind: 'pdf' | 'png', scale = 2): Promise<Buffer> {
   const browser = await launch();

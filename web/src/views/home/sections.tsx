@@ -26,6 +26,7 @@ const SHOWCASE: Record<string, string> = {
   'product-photos': 'A phone photo of a dish, and the ready-to-sell copy with its price and WhatsApp number',
   'get-found': 'A Google Maps rank grid beside three findings',
   'money-report': 'A money chart from a bank statement beside three findings',
+  'money-desk': 'A money chart from a bank statement beside three findings',
   'find-customers': 'Three local businesses, each with a WhatsApp message ready',
   'get-customers': 'Three local businesses with a WhatsApp message ready, beside your Google Maps position',
   'buy-smart': 'Three offers for a chest freezer, each with a seller check',
@@ -64,7 +65,7 @@ export function Preview({ id }: { id: string }) {
     case 'find-customers': return (
       <div className="pv pv-leads">{[['Bloom Salon', 'No website'], ['Mama Tee Kitchen', 'New · 12 reviews'], ['Glow Spa Wuse', 'No website']].map(([n, s]) => <p key={n}><span className="av">{n[0]}</span><span className="t"><b>{n}</b><small>{s}</small></span><span className="wa">{WA}</span></p>)}<span className="ready">✓ a first message for each</span></div>
     );
-    case 'money-report': return (
+    case 'money-report': case 'money-desk': return (
       <div className="pv pv-money"><div className="bars">{[[62, 70], [80, 58], [70, 66], [92, 61]].map(([a, b], i) => <span key={i}><i className="in" style={{ height: `${a}%` }} /><i className="out" style={{ height: `${b}%` }} /></span>)}</div><div className="rows"><span>Rent <b>38%</b></span><span>Stock <b>31%</b></span><span>Charges <b>₦48k/yr</b></span><span className="ok">✓ reconciled</span></div></div>
     );
     default: return <div className="pv" />;

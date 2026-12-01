@@ -40,8 +40,9 @@ type Seller = {
   check?: VC.Check; failed?: string;
 };
 
-const MAX_LISTED = 3, MAX_CHECKS = 3;
-const SELLER_RULES = 'We always check the sellers you listed (up to 3), and the best pick for an item when it comes from a classified ad, an Instagram or WhatsApp seller, or a shop we don\'t know. Big retailers and marketplace stores are not checked when you pay through their own checkout or on delivery. At most 3 checks per order. Sanctions screening runs only when $500 or more would go to one seller and the other checks have not already put them at high risk.';
+/** How much one order may do: Buy Smart on its own checks up to 3 sellers; inside Money Desk it prices 3 items and checks 1. */
+export type BuyLimits = { maxItems: number; maxListed: number; maxChecks: number; budgetUsd: number };
+const sellerRules = (l: BuyLimits) => `We always check the seller${l.maxListed === 1 ? '' : 's'} you listed (up to ${l.maxListed}), and the best pick for an item when it comes from a classified ad, an Instagram or WhatsApp seller, or a shop we don't know. Big retailers and marketplace stores are not checked when you pay through their own checkout or on delivery. At most ${l.maxChecks} check${l.maxChecks === 1 ? '' : 's'} per order. Sanctions screening runs only when $500 or more would go to one seller and the other checks have not already put them at high risk.`;
 
 const PARSE = (() => {
   const end = '"marketplaces": [3-5 domains of the biggest online shops in that country]}';
@@ -56,13 +57,13 @@ const GENERIC = new Set(['ltd', 'limited', 'nig', 'nigeria', 'ng', 'enterprise',
 const UNIT = /^(l|lt|ltr|litres?|liters?|kg|kva|w|watts?|v|volts?|inch(es)?|"|cm|mm|g|ml|gb|tb|hp|ah|mah)\b/i;
 
 /** "2 chest freezers", "Chest freezer x2", "3 pcs fryer": the quantity a form line states, if any. */
-function qtyOf(line: string): number | undefined {
+export function qtyOf(line: string): number | undefined {
   const lead = line.match(/^\s*(\d{1,3})\s*(?:x|×|pcs?\.?|pieces?|units?|nos?\.?)?\s+(\S.*)$/i);
   if (lead && !UNIT.test(lead[2])) return Number(lead[1]);
   const tail = line.match(/(?:x|×)\s*(\d{1,3})\s*$/i) ?? line.match(/\b(\d{1,3})\s*(?:pcs|pieces|units)\b/i);
   return tail ? Number(tail[1]) : undefined;
 }
-const stripQty = (line: string) => line.replace(/^\s*\d{1,3}\s*(?:x|×|pcs?\.?|pieces?|units?|nos?\.?)?\s+(?=\S)/i, (m) => (UNIT.test(line.slice(m.length)) ? m : '')).replace(/\s*(?:x|×)\s*\d{1,3}\s*$/i, '').trim();
+export const stripQty = (line: string) => line.replace(/^\s*\d{1,3}\s*(?:x|×|pcs?\.?|pieces?|units?|nos?\.?)?\s+(?=\S)/i, (m) => (UNIT.test(line.slice(m.length)) ? m : '')).replace(/\s*(?:x|×)\s*\d{1,3}\s*$/i, '').trim();
 
 /** A classified ad names its seller at the end of the title ("…, Femi Catering Equipment") or in the snippet. */
 const adSeller = (o: BP.Offer) => o.store ?? o.title.match(/,\s*([^,|]{3,60}?)\s*$/)?.[1]?.trim() ?? o.snippet.match(/\b(?:call|seller:?|sold by)\s+([A-Z][\w&' -]{2,40})/)?.[1]?.trim();
@@ -110,6 +111,36 @@ export const buySmart = {
   async run(brief: string, opts: { orderId?: string; details?: BusinessDetails } = {}): Promise<Job> {
     const job = new Job(this.id, brief, this.policy, opts.orderId);
     try {
+      const r = await buyCore(job, brief, opts.details, { maxItems: 5, maxListed: 3, maxChecks: 3, budgetUsd: this.policy.budgetUsd - MAIL_BUDGET_USD });
+      job.deliverable = r.md;
+      job.files.push(...r.files);
+      job.qa = r.qa;
+      job.status = r.hardFail ? 'failed' : 'delivered';
+      if (r.hardFail) job.error = r.failNote;
+    } catch (e: any) {
+      job.status = 'failed';
+      job.error = String(e?.message ?? e);
+      console.error('  ✗', job.error);
+    }
+    job.save();
+    return job;
+  },
+};
+
+export type BuyResult = {
+  md: string; files: { name: string; content: string }[]; qa: Job['qa']; hardFail: boolean; failNote: string;
+  shop: BP.Shop; results: BP.Prices['results']; cur: string;
+  sections: { head: string; picks: string; before: string; offerWarnings: string; arrives: string; limits: string; method: string };
+  checks: { name: string; listed: boolean; verdict: string; meaning: string; items: number[]; why: string }[];
+};
+
+/** The whole Buy Smart order on a job that may already be doing other work: prices, then seller checks, inside
+ *  `lim.budgetUsd` of tool spend counted from now. Throws only when the order can't be read; QA problems come back in `qa`. */
+export async function buyCore(job: Job, brief: string, d: BusinessDetails | undefined, lim: BuyLimits): Promise<BuyResult> {
+  const spent0 = job.spentUsd();
+  const MAX_LISTED = lim.maxListed, MAX_CHECKS = lim.maxChecks, SELLER_RULES = sellerRules(lim);
+  {
+    {
       // 1. What to buy, where it goes, the budget, and the sellers already in the conversation
       job.log('researcher', 'parse', 'items, quantity, condition, delivery, budget, and the sellers you are talking to');
       const raw = parseJson<Spec>(
@@ -122,10 +153,9 @@ export const buySmart = {
       if ((!raw.gl || (raw.gl === 'us' && !raw.country)) && /lagos|abuja|nigeria|port harcourt|ibadan|kano|₦|naira/i.test(brief)) Object.assign(raw, { gl: 'ng', country: 'Nigeria', currency: 'NGN' });
 
       // The order form's values are exact: they override what was read from the brief.
-      const d = opts.details;
       let sellersIn: SellerIn[] = (Array.isArray(raw.sellers) ? raw.sellers : []).filter((s) => s && typeof s === 'object');
       if (d) {
-        const lines = (d.items ?? '').split('\n').map((l) => l.replace(/^\s*(?:[-*•]|\d{1,2}[.)])\s+/, '').trim()).filter(Boolean).slice(0, 5);
+        const lines = (d.items ?? '').split('\n').map((l) => l.replace(/^\s*(?:[-*•]|\d{1,2}[.)])\s+/, '').trim()).filter(Boolean).slice(0, lim.maxItems);
         if (lines.length) {
           const got = Array.isArray(raw.items) ? raw.items : [];
           raw.items = lines.map((line, i) => {
@@ -148,6 +178,7 @@ export const buySmart = {
           return { ...(s ?? {}), text };
         });
       }
+      if (Array.isArray(raw.items)) raw.items = raw.items.slice(0, lim.maxItems);
       const shop = BP.shopFrom(raw);
       if (d?.deliverTo) shop.where = [d.deliverTo, !d.deliverTo.toLowerCase().includes(shop.country.toLowerCase()) && shop.country].filter(Boolean).join(', ');
       const cur = shop.cur;
@@ -239,7 +270,7 @@ export const buySmart = {
 
       // Cap and budget: whole checks first (listed sellers, then picks by what's at stake), then sanctions screens with what's left
       const queue = [...sellers.filter((s) => s.listed && !s.skip), ...sellers.filter((s) => !s.listed).sort((a, b) => (b.stake ?? 0) - (a.stake ?? 0))];
-      let left = this.policy.budgetUsd - MAIL_BUDGET_USD - job.spentUsd();
+      let left = lim.budgetUsd - (job.spentUsd() - spent0);
       const planned: Seller[] = [];
       for (const s of queue) {
         const base = VC.checkCostUsd(s.v, { sanctions: false });
@@ -400,20 +431,18 @@ export const buySmart = {
       });
       for (const s of sellers) if (!before.includes(`**${s.name}**`)) issues.push(`${s.name} is missing from "Before you pay"`);
       if (checked.length > MAX_CHECKS) issues.push(`${checked.length} seller checks, over the cap of ${MAX_CHECKS}`);
-      if (job.spentUsd() > this.policy.budgetUsd - MAIL_BUDGET_USD + 1e-9) issues.push(`tools cost $${job.spentUsd().toFixed(3)}, over the plan`);
+      if (job.spentUsd() - spent0 > lim.budgetUsd + 1e-9) issues.push(`tools cost $${(job.spentUsd() - spent0).toFixed(3)}, over the plan`);
       const vendorQa = checked.filter((s) => s.check!.qa.verdict === 'revise').map((s) => `${s.name}: ${s.check!.qa.notes}`);
       const hardFail = p.bugs.length > 0 || (results.every((r) => !r.best) && !checked.length);
       const allNotes = [...p.bugs, ...p.notes, ...vendorQa, ...issues, ...notes];
       job.log('auditor', 'check', hardFail || issues.length || vendorQa.length ? allNotes.join('; ') : `pass: every amount traced, ${checked.length} verdict${checked.length === 1 ? '' : 's'} from the rules${allNotes.length ? ` (note: ${allNotes.join('; ')})` : ''}`);
-      job.qa = {
+      const qa: Job['qa'] = {
         verdict: hardFail || issues.length || vendorQa.length || p.qa.verdict === 'revise' ? 'revise' : 'pass',
         notes: [p.qa.notes, ...checked.map((s) => `${s.name}: ${s.check!.qa.notes}`), ...issues, ...notes].filter(Boolean).join(' | '),
         model: `${p.auditRan ? `${MODELS.auditor} + ` : ''}deterministic rules`,
       };
 
-      job.deliverable = md;
-      job.files.push({ name: 'offers.csv', content: p.csv });
-      job.files.push({
+      const files = [{ name: 'offers.csv', content: p.csv }, {
         name: 'buy-smart-signals.json',
         content: JSON.stringify({
           service: 'buy-smart', checkedAt: new Date().toISOString(), currency: cur, sellerRules: SELLER_RULES, verdictRules: VC.VERDICT_RULES,
@@ -424,15 +453,12 @@ export const buySmart = {
           })),
           picksNotChecked: skipped.map((x) => ({ item: label(x.item), seller: BP.who(x.o), link: x.o.link, why: x.why })),
         }, null, 2) + '\n',
-      });
-      job.status = hardFail ? 'failed' : 'delivered';
-      if (hardFail) job.error = `QA failed: ${[...p.bugs, ...p.notes].join('; ')}`;
-    } catch (e: any) {
-      job.status = 'failed';
-      job.error = String(e?.message ?? e);
-      console.error('  ✗', job.error);
+      }];
+      return {
+        md, files, qa, hardFail, failNote: hardFail ? `QA failed: ${[...p.bugs, ...p.notes].join('; ')}` : '', shop, results, cur,
+        sections: { head, picks, before, offerWarnings, arrives, limits, method },
+        checks: checked.map((s) => ({ name: s.name, listed: s.listed, verdict: s.check!.verdict, meaning: VC.VERDICT[s.check!.verdict], items: s.items, why: s.why })),
+      };
     }
-    job.save();
-    return job;
-  },
-};
+  }
+}

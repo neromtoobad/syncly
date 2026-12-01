@@ -16,7 +16,7 @@ type Cfo = { enabled: boolean; mode: string; metrics: { done: number; escalated:
 
 const Arrow = () => <span className="pill__ic">→</span>;
 // The jobs people ask for most, straight from the hero (every service is on the menu below)
-const HERO_MENU: [string, string][] = [['website', 'Website'], ['flyers', 'Flyers'], ['motion-ad', 'Promo video'], ['ad-launch', 'Ads'], ['find-customers', 'Find customers'], ['money-report', 'Money report']];
+const HERO_MENU: [string, string][] = [['website', 'Website'], ['flyers', 'Flyers'], ['motion-ad', 'Promo video'], ['ad-campaign', 'Ads'], ['get-customers', 'Find customers'], ['money-desk', 'Money desk']];
 
 // ---------------------------------------------------------------- hero
 
@@ -299,9 +299,9 @@ function TheOffice() {
 const ASK: [string, string, string][] = [
   ['website', 'Website', 'A website for my small chops business, WhatsApp 0803 555 0142'],
   ['flyers', 'Flyers', 'A price list for my party trays, from ₦25,000, order on WhatsApp'],
-  ['find-customers', 'Find customers', 'I’m a freelance graphic designer in Abuja. I do logos and flyers'],
-  ['money-report', 'Money report', 'Where does my money go every month?'],
-  ['ad-launch', 'Ads', 'Ads that bring WhatsApp orders for my small chops, ₦5,000 a day'],
+  ['get-customers', 'Find customers', 'I’m a freelance graphic designer in Abuja. I do logos and flyers'],
+  ['money-desk', 'Money desk', 'Where does my money go, and where can I buy cheaper?'],
+  ['ad-campaign', 'Ads', 'Ads that bring WhatsApp orders for my small chops, ₦5,000 a day'],
 ]
 
 function Close() {

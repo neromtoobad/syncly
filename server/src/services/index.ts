@@ -18,6 +18,7 @@ import { flyers } from './flyers.ts';
 import { contentKit } from './content-kit.ts';
 import { adCampaign } from './ad-campaign.ts';
 import { getCustomers } from './get-customers.ts';
+import { moneyDesk } from './money-desk.ts';
 import type { Job } from '../job.ts';
 import type { BusinessDetails } from '../details.ts';
 
@@ -38,6 +39,7 @@ export const SERVICES: Record<string, Runnable> = {
   [contentKit.id]: contentKit,
   [adCampaign.id]: adCampaign,
   [getCustomers.id]: getCustomers,
+  [moneyDesk.id]: moneyDesk,
   [videoAd.id]: videoAd,
   [aiAnswerAudit.id]: aiAnswerAudit,
   [bestPrice.id]: bestPrice,
@@ -50,7 +52,14 @@ export const SERVICES: Record<string, Runnable> = {
 /** The menu: what a business would otherwise pay an agency or a freelancer for, plus research it can order in a sentence. */
 export const CATALOG = [
   {
-    id: 'money-report', name: 'Money Report', dept: 'Money', live: true, priceUsd: 1, listedCostUsd: 0.3, etaMin: 4,
+    id: 'money-desk', name: 'Money Desk', dept: 'Money', live: true, priceUsd: 1, listedCostUsd: 0.6, etaMin: 6,
+    tagline: 'Upload your bank statement: where your money goes, what to do this month, and where the things you buy every month are cheaper.',
+    youGet: ['Your statement read line by line and reconciled to its own balances, to the naira', 'Money in and out by month, where it goes, who pays you most, who you pay most, and the bank charges you can cut', '5 things to do this month, every figure traced to your statement', 'The 3 things you buy again and again, priced against the market, delivered, with the saving a month', 'A RED / AMBER / GREEN check on a seller you are about to pay', 'A 2-page PDF to keep or show a lender, and a spreadsheet of every transaction'],
+    team: ['analyst', 'scout', 'reader', 'investigator', 'auditor', 'writer', 'producer', 'messenger'],
+    example: 'Our GTBank statement for August to October. We buy 50kg bags of rice and 25L vegetable oil every two weeks, delivered to Wuse 2, Abuja',
+  },
+  {
+    id: 'money-report', name: 'Money Report', dept: 'Money', live: false, priceUsd: 1, listedCostUsd: 0.3, etaMin: 4,
     tagline: 'Upload your bank statement; the CFO shows where your money goes, who pays you most, what to cut, and what to do this month.',
     youGet: ['Money in and out by month, reconciled to your statement’s own balances', 'Where the money goes, by category, and how much is personal spending mixed in', 'Who pays you most, who you pay most, what you pay every month, and what bank charges cost you a year', 'Your tightest days, and 5 actions for this month, every figure traced to the statement', 'A chart and a spreadsheet of every transaction, labelled. Private: your statement is deleted after the report'],
     team: ['analyst', 'auditor', 'writer', 'messenger'],
@@ -128,7 +137,7 @@ export const CATALOG = [
     example: 'Mama Put Kitchen, a restaurant in Yaba, Lagos. Website mamaputkitchen.ng. Customers search "jollof rice yaba"',
   },
   {
-    id: 'buy-smart', name: 'Best Price & Seller Check', dept: 'Buying', live: true, priceUsd: 1, listedCostUsd: 0.7, etaMin: 3,
+    id: 'buy-smart', name: 'Best Price & Seller Check', dept: 'Buying', live: false, priceUsd: 1, listedCostUsd: 0.7, etaMin: 3,
     tagline: 'The cheapest place to buy what you need, delivered, and whether the seller is safe to pay.',
     youGet: ['Best pick and runner-up for up to 5 items, with the delivered total in your currency', 'Every price re-checked on the seller’s own page, with stock and delivery fee', 'A RED / AMBER / GREEN check on up to 3 sellers: the ones you’re talking to, and any pick from a classified ad or a shop we don’t know', 'Every signal cited, what to ask each seller, and how to pay safely', 'A price to open at when the seller haggles, and a checklist for when the goods arrive', 'A spreadsheet of every offer and the raw seller signals, emailed to you'],
     team: ['researcher', 'scout', 'reader', 'analyst', 'investigator', 'writer', 'auditor', 'messenger'],

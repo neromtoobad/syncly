@@ -59,6 +59,7 @@ const FLOWS: Record<string, { id: StepId; title: string }[]> = {
   flyers: [{ id: 'business', title: 'Your business' }, { id: 'flyer', title: 'The flyer' }],
   'content-kit': [{ id: 'business', title: 'Your business' }, { id: 'kit', title: 'Photos & offer' }],
   'money-report': [{ id: 'business', title: 'Your business' }, { id: 'statement', title: 'Your statement' }],
+  'money-desk': [{ id: 'business', title: 'Your business' }, { id: 'statement', title: 'Your statement' }],
 };
 const FLYER_KINDS: [string, string][] = [['promo', 'Promo flyer'], ['pricelist', 'Price list or menu'], ['announcement', 'Announcement']];
 
@@ -195,7 +196,7 @@ export default function BusinessForm({ service, onSubmit, busy, email, setEmail,
     <div className="checks">{options.map(([v, l]) => <button type="button" key={v} className={`chip click${d[k] === v ? ' on' : ''}`} onClick={() => set(k, v)}>{l}</button>)}</div>
   );
   const notes = (hint: string) => <label className="field">Anything else <span className="hint">{hint}</span><textarea style={{ minHeight: 80 }} value={d.notes} onChange={(e) => set('notes', e.target.value)} /></label>;
-  const emailHint: Record<string, string> = { flyers: 'We send your flyers here.', 'content-kit': 'We send your content kit here.', 'money-report': 'We send the private link to your report here, and only here.', website: 'We send the finished site here.', 'content-pack': 'We send your content pack here.', 'motion-ad': 'We send your motion ad here.', 'ad-campaign': 'We send your ads, the video and the plan here.', 'ad-launch': 'We send your ads and the plan here.', 'product-photos': 'We send your photos here.', 'get-found': 'We send the report here.', 'get-customers': 'We send your customer list and the report here.', 'buy-smart': 'We send the best offers and the seller checks here.' };
+  const emailHint: Record<string, string> = { flyers: 'We send your flyers here.', 'content-kit': 'We send your content kit here.', 'money-report': 'We send the private link to your report here, and only here.', 'money-desk': 'We send the private link to your report here, and only here.', website: 'We send the finished site here.', 'content-pack': 'We send your content pack here.', 'motion-ad': 'We send your motion ad here.', 'ad-campaign': 'We send your ads, the video and the plan here.', 'ad-launch': 'We send your ads and the plan here.', 'product-photos': 'We send your photos here.', 'get-found': 'We send the report here.', 'get-customers': 'We send your customer list and the report here.', 'buy-smart': 'We send the best offers and the seller checks here.' };
 
   return (
     <div className="bform">
@@ -452,6 +453,13 @@ export default function BusinessForm({ service, onSubmit, busy, email, setEmail,
             </div>
           </div>
           {text('_pw', 'Statement password', 'Only if your bank locked the PDF', 'Used once to open the file on our server, never stored. Add it before uploading.', 'password')}
+          {service === 'money-desk' && <>
+            <label className="field">What you buy again and again <span className="hint">Optional, up to 3, one per line, with the size and what you pay now. We find where it's cheaper, delivered. Leave it empty and we pick from your statement.</span>
+              <textarea style={{ minHeight: 90 }} value={d.items} onChange={(e) => set('items', e.target.value)} placeholder={'50kg bag of rice, ₦79,500\n25 litres vegetable oil, ₦46,000\n12.5kg gas refill'} />
+            </label>
+            {text('deliverTo', 'Deliver to', d.area || d.city ? [d.area, d.city].filter(Boolean).join(', ') : 'Wuse 2, Abuja', 'Optional. Where you want things delivered, if not your business address.')}
+            {text('sellers', 'A seller you are about to pay', 'Cool Tech NG, @cooltechng, 0803 111 2222', 'Optional: name, Instagram, phone or link. We check them before you pay.')}
+          </>}
           {notes('Optional: what you want to know, e.g. “why am I always short at month end?”')}
         </div>
       )}

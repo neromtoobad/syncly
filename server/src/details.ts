@@ -99,6 +99,7 @@ const RELEVANT: Record<string, (keyof BusinessDetails)[]> = {
   'content-kit': ['product', 'promote', 'price', 'menu', 'cta', 'whatsapp', 'phone', 'instagram', 'website', 'address', 'tone', 'colour', 'notes', 'logo', 'photos'],
   flyers: ['flyerKind', 'promote', 'price', 'menu', 'cta', 'whatsapp', 'phone', 'instagram', 'website', 'address', 'colour', 'notes', 'logo', 'photos'],
   'money-report': ['statements', 'notes'],
+  'money-desk': ['statements', 'notes', 'items', 'sellers', 'deliverTo'],
 };
 const AD_SERVICES = ['motion-ad', 'video-ad', 'ad-launch', 'ad-campaign'];
 // A shopping list has to name a product: "Buy it" or "two items" gives the Researcher nothing to price.
@@ -182,8 +183,9 @@ export function cleanDetails(raw: any, service = 'website'): BusinessDetails {
     if (!d.photos?.length && !d.instagram && !d.website) throw new Error('Upload 1 to 3 photos of what you sell, or add your Instagram so we can use your photos from there.');
     d.cta ??= d.whatsapp ? 'whatsapp' : d.phone ? 'call' : !d.instagram && !d.website ? 'visit' : undefined;
   }
-  if (service === 'money-report' && !d.statements?.length) throw new Error('Upload your bank statement (PDF, CSV or screenshots).');
-  if (service === 'ad-launch' && !d.adPlatforms?.length) d.adPlatforms = ['meta'];
+  if (service === 'ad-campaign' && !d.photos?.length && !d.instagram && !d.website) throw new Error('Upload 1 to 4 photos of what you sell, or add your Instagram or website so we can use your photos from there.');
+  if ((service === 'money-report' || service === 'money-desk') && !d.statements?.length) throw new Error('Upload your bank statement (PDF, CSV or screenshots).');
+  if ((service === 'ad-launch' || service === 'ad-campaign') && !d.adPlatforms?.length) d.adPlatforms = ['meta'];
   if (service === 'product-photos' && !d.uses?.length) d.uses = ['instagram', 'whatsapp'];
   if (service === 'content-pack' && !d.platforms?.length) d.platforms = ['instagram', 'tiktok'];
   return d;
@@ -191,6 +193,7 @@ export function cleanDetails(raw: any, service = 'website'): BusinessDetails {
 
 /** The details as a readable brief: shown on the quote and the order, and hashed into the escrow terms. */
 export function detailsBrief(d: BusinessDetails, service: string): string {
+  if (service === 'money-desk') return `A Money Desk report for ${d.name} (${d.offer}) from ${d.statements?.length ?? 0} statement file${d.statements?.length === 1 ? '' : 's'}.${d.items ? `\nWhat they buy again and again:\n${d.items}` : ''}${d.sellers ? `\nA seller they are about to pay: ${d.sellers}` : ''}${d.notes ? `\nWhat they want to know: ${d.notes}` : ''}`;
   if (service === 'money-report') return `A money report for ${d.name} (${d.offer}) from ${d.statements?.length ?? 0} statement file${d.statements?.length === 1 ? '' : 's'}.${d.notes ? `\nWhat they want to know: ${d.notes}` : ''}`;
   const what = ({ flyers: d.flyerKind === 'pricelist' ? 'A price list for' : d.flyerKind === 'announcement' ? 'An announcement flyer for' : 'A promo flyer for', website: 'A website for', 'content-pack': 'A content pack for', 'motion-ad': 'A motion ad for', 'video-ad': 'A video ad for', 'ai-answer-audit': 'An AI answer audit for', 'get-found': 'A market and Google report for', 'get-customers': 'Finding customers for', 'ad-launch': 'An ad campaign for', 'ad-campaign': 'An ad campaign for', 'product-photos': 'Product photos for', 'content-kit': 'A content kit for', 'buy-smart': 'Buying for' } as Record<string, string>)[service] ?? 'For';
   const GOAL: Record<string, string> = { messages: 'more WhatsApp or DM messages', sales: 'more sales on the website', calls: 'more phone calls', visits: 'more people visiting the shop', followers: 'more followers' };

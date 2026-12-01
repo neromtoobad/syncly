@@ -5,6 +5,7 @@ import type { Role } from '../wallets.ts';
 
 export const SPEND: Record<string, Partial<Record<Role, number>>> = {
   'money-report': { analyst: 0.25, auditor: 0.005, writer: 0.04 },
+  'money-desk': { analyst: 0.1, researcher: 0.02, scout: 0.05, reader: 0.02, investigator: 0.15, writer: 0.04, auditor: 0.03 },
   flyers: { writer: 0.02, auditor: 0.05 },
   'find-customers': { researcher: 0.01, analyst: 0.03, scout: 0.06, reader: 0.006, investigator: 0.01, writer: 0.06 },
   'local-business-finder': { researcher: 0.02, scout: 0.02 },
