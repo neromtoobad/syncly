@@ -15,11 +15,19 @@ import { THEMES, type ThemeId } from './themes.ts';
 import { sanitizeBank, sanitizeLinks } from './links.ts';
 import { prepPhoto } from './photos.ts';
 import { readUpload } from '../uploads.ts';
+import type { SiteDomain } from '../domains.ts';
+import type { DomainCheckout, DomainPlan } from '../domain-billing.ts';
 
 export type SiteSource = {
   slug: string; url: string; token: string; orderId?: string; email?: string;
   plan: Plan; facts: Facts; photos: Photo[]; candidates: string[]; hidden: string[];
   createdAt: string; updatedAt: string; versions: { at: string; plan: Plan; facts: Facts; hidden: string[] }[];
+  /** The owner's own domain, once they connect one. While it's live, `url` is that domain. */
+  domain?: SiteDomain;
+  /** The site's address on Syncly (kept so removing the domain can put it back). */
+  homeUrl?: string;
+  /** The paid year for the owner's domain, and a naira checkout for it that's still open. */
+  domainPlan?: DomainPlan; domainCheckout?: DomainCheckout;
 };
 export type SitePatch = {
   facts?: Partial<Pick<Facts, 'name' | 'offer' | 'phone' | 'whatsapp' | 'email' | 'address' | 'area' | 'city' | 'landmark' | 'hoursText' | 'delivery' | 'instagram' | 'tiktok' | 'facebook'>> & { items?: Partial<Item>[]; links?: unknown; bank?: unknown; notice?: unknown };
@@ -31,7 +39,33 @@ const SITE = (slug: string) => join(DATA_DIR, 'sites', slug);
 const SLUG = /^[a-z0-9-]{3,60}$/;
 const TOKEN = /^[A-Za-z0-9_-]{24,40}$/;
 
-export function saveSource(s: SiteSource) { writeFileSync(join(SRC(), `${s.slug}.json`), JSON.stringify(s)); }
+export function saveSource(s: SiteSource) { writeFileSync(join(SRC(), `${s.slug}.json`), JSON.stringify(s)); hosts = null; }
+
+// host -> slug for the sites on their own domain, read once and again after any save.
+let hosts: Map<string, string> | null = null;
+export function slugForHost(host: string): string | undefined {
+  if (!hosts) {
+    hosts = new Map();
+    for (const f of readdirSync(SRC()).filter((x) => x.endsWith('.json'))) {
+      try { const s = JSON.parse(readFileSync(join(SRC(), f), 'utf8')) as SiteSource; if (s.domain) hosts.set(s.domain.host, s.slug); } catch { /* a half-written file is skipped */ }
+    }
+  }
+  return hosts.get(host.toLowerCase());
+}
+/** Every kept site (for the domain checks). */
+export function allSources(): SiteSource[] {
+  return readdirSync(SRC()).filter((x) => x.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(SRC(), f), 'utf8')) as SiteSource);
+}
+/** Save the site's domain. While it's live the site's address (canonical link, Google's data, link previews, QR
+ *  posters) is the domain; otherwise it's the Syncly address. The page is re-rendered when the address changes. */
+export function setDomain(src: SiteSource, domain: SiteDomain | undefined): SiteSource {
+  const home = src.homeUrl ?? src.url;
+  const url = domain?.status === 'live' ? `https://${domain.host}` : home;
+  const next: SiteSource = { ...src, domain, homeUrl: home, url };
+  if (url !== src.url) write(next);
+  saveSource(next);
+  return next;
+}
 export function sourceBySlug(slug: string): SiteSource | undefined {
   if (!SLUG.test(slug)) return undefined;
   const f = join(SRC(), `${slug}.json`);
@@ -196,10 +230,12 @@ export async function addPhoto(src: SiteSource, uploadId: string, caption?: stri
 export function editorView(src: SiteSource) {
   const f = src.facts;
   return {
-    slug: src.slug, url: src.url, updatedAt: src.updatedAt, canUndo: src.versions.length > 0,
+    slug: src.slug, url: src.url, updatedAt: src.updatedAt, canUndo: src.versions.length > 0, domain: domainView(src.domain),
     facts: { name: f.name, offer: f.offer, phone: f.phone, whatsapp: f.whatsapp, email: f.email, address: f.address, area: f.area, city: f.city, landmark: f.landmark, hoursText: f.hoursText, delivery: f.delivery, instagram: f.instagram, tiktok: f.tiktok, facebook: f.facebook, items: f.items.map((i) => ({ id: i.id, name: i.name, price: i.price, note: i.note, category: i.category })), links: f.links ?? {}, bank: f.bank ?? null, notice: f.notice ?? null, kind: f.kind },
     plan: { theme: src.plan.theme, brand: src.plan.brand, headline: src.plan.hero.headline, sub: src.plan.hero.sub, eyebrow: src.plan.hero.eyebrow, heroPhoto: src.plan.hero.photo, gallery: (src.plan.sections.find((x) => x.kind === 'gallery') as { photos?: string[] } | undefined)?.photos ?? [], whatsappText: src.plan.whatsappText, sections: src.plan.sections.map((s) => s.kind), hidden: src.hidden },
     photos: src.photos.filter((p) => p.kind !== 'flyer').map((p) => ({ id: p.id, file: p.file, subject: p.subject })),
     themes: Object.values(THEMES).map((t) => ({ id: t.id, mood: t.mood })),
   };
 }
+
+export const domainView = (d?: SiteDomain) => d && { host: d.host, apex: d.apex, status: d.status, records: d.records, checkedAt: d.checkedAt, liveAt: d.liveAt };

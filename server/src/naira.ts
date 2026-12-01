@@ -63,6 +63,27 @@ export async function ngnPerUsd(): Promise<{ ngnPerUsd: number; from: string } |
 }
 const naira = (usd: number, rate: number) => Math.ceil((usd * rate * (1 + MARGIN)) / 50) * 50; // rounded up to ₦50
 
+// ---------------------------------------------------------------- plain naira payments (no escrow)
+// For things that aren't jobs, such as a year of the owner's own domain: the naira is simply collected.
+/** Bachs can take a plain payment: keys set, and a live key on mainnet so test cards can't buy anything real. */
+export const bachsReady = () => !!KEY && !!SECRET && (!ON_MAINNET || NAIRA_LIVE);
+export async function nairaFor(usd: number): Promise<{ ngn: number; rate: number } | null> {
+  const r = await ngnPerUsd();
+  return r ? { ngn: naira(usd, r.ngnPerUsd), rate: r.ngnPerUsd } : null;
+}
+export async function openCheckout(c: { ngn: number; email?: string; reference: string; metadata: Record<string, string>; successUrl: string; cancelUrl: string }): Promise<{ checkoutId: string; url: string }> {
+  const r = await bachs('POST', '/v1/checkout-sessions', {
+    pricing: { currency: 'NGN', amount: c.ngn.toFixed(2) }, ...(c.email ? { customer: { email: c.email } } : {}),
+    reference: c.reference, metadata: c.metadata, success_url: c.successUrl, cancel_url: c.cancelUrl,
+  });
+  if (!r?.checkout_id || !r?.checkout_url) throw new Error('Bachs did not return a checkout.');
+  return { checkoutId: r.checkout_id, url: r.checkout_url };
+}
+export const readCheckout = (id: string) => bachs('GET', `/v1/checkout-sessions/${encodeURIComponent(id)}`);
+/** Who handles a verified Bachs event for a plain payment, by metadata.kind (set by api.ts, to keep imports one-way). */
+const plainHandlers = new Map<string, (d: any) => Promise<string>>();
+export const onPlainPayment = (kind: string, f: (d: any) => Promise<string>) => { plainHandlers.set(kind, f); };
+
 /** What the order page shows: whether naira is open for this order, and its price. */
 export async function nairaQuote(o: Order) {
   if (!nairaReady()) return { enabled: false as const, why: 'Paying in naira is not switched on yet.' };
@@ -132,6 +153,11 @@ export async function onBachsEvent(ev: { id?: string; type?: string; data?: any 
   const checkoutId = String(d.checkout_id ?? '');
   let o = (d.metadata?.order && getOrder(String(d.metadata.order))) || (checkoutId ? findByCheckout(checkoutId) : undefined);
   let out = 'ignored';
+  const plain = d.metadata?.kind && plainHandlers.get(String(d.metadata.kind));
+  if (plain) {
+    if (type === 'collection.succeeded' || type === 'checkout.completed') out = await plain(d);
+    o = undefined;
+  }
   if (o?.naira && (!checkoutId || o.naira.checkoutId === checkoutId)) {
     if (type === 'collection.succeeded' || type === 'checkout.completed') out = await confirmPaid(o.id, d);
     else if (type === 'collection.underpaid') out = await underpaid(o.id, d);

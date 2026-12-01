@@ -387,7 +387,7 @@ Reply with JSON only: {"theme","brand","frame","title","description","hero":{"va
         notes.length ? `- **Adjusted automatically:** ${notes.join('; ')}.` : '',
         `## Changes`,
         `**Edit it yourself, any time:** your email has a private link to your site's editor. Change prices, hours and your menu, add your Chowdeck, Glovo, Paystack or booking link and your bank details for transfers, swap photos and colours, and it's live in seconds.`,
-        `Or ask for a revision on this order and say what to change. To use your own domain, point it at any static host and upload the zip.`,
+        `Or ask for a revision on this order and say what to change. To put it on your own domain (www.yourbusiness.com), open your site editor and go to “Your domain”: $50 a year, paid in naira.`,
       ].filter(Boolean).join('\n\n');
       job.qa = { verdict: issues.length || look.issues.length ? 'revise' : 'pass', notes: [...issues, ...look.issues].join(' | ') || `site live at /s/${slug}; ${plan.theme} theme`, model: `rules + ${MODELS.vision}` };
       await alertOwner(job, [...issues, ...look.issues]);

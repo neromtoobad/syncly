@@ -17,7 +17,9 @@ import { bus, type SynclyEvent } from './bus.ts';
 import { CATALOG, findService } from './services/index.ts';
 import { cleanDetails, detailsBrief, type BusinessDetails } from './details.ts';
 import { MAX_BYTES, allowUpload, readUpload, saveUpload } from './uploads.ts';
-import { addPhoto, applyPatch, editLinkFor, editorView, previewHtml, publishPatch, rerenderAll, sourceBySlug, sourceByToken, undoLast, type SiteSource } from './site/edit.ts';
+import { addPhoto, applyPatch, editLinkFor, editorView, previewHtml, publishPatch, rerenderAll, setDomain, slugForHost, sourceBySlug, sourceByToken, undoLast, type SiteSource } from './site/edit.ts';
+import { checkDomain, domainsOn, dropDomain } from './domains.ts';
+import { connectDomain, domainState, domainTick, payForDomain } from './domain-billing.ts';
 import { PREVIEW, SITE_GONE, SITE_RIBBON, jobDir, previewFile, released, teaser, withdrawn } from './release.ts';
 import { allowStatement, saveStatement, sweepStatements } from './statements.ts';
 import { LINKS, chowdeckHours, readChowdeck, samePhone } from './site/links.ts';
@@ -458,8 +460,8 @@ app.get('/api/orders/:id/files/:name', async (c) => {
 const SITE_MIME: Record<string, string> = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', ico: 'image/x-icon', txt: 'text/plain', xml: 'application/xml' };
 // A hand-finished file in server/sites/<slug>/ wins over what the designer generated; the rest still comes from the volume.
 const SITE_FINISHED = fileURLToPath(new URL('../sites/', import.meta.url));
-const site = (c: any) => {
-  const slug = c.req.param('slug'), file = c.req.param('file') || 'index.html';
+/** One file of a customer site. `base` is where the site lives on this host: /s/<slug>/ on ours, / on the owner's own domain. */
+const serveSite = (c: any, slug: string, file: string, base: string) => {
   if (!/^[a-z0-9-]{3,60}$/.test(slug) || !/^[a-z0-9._-]{1,80}$/i.test(file)) return c.text('not found', 404);
   const own = join(SITE_FINISHED, slug, file);
   const f = existsSync(own) ? own : join(DATA_DIR, 'sites', slug, file);
@@ -475,12 +477,23 @@ const site = (c: any) => {
   // Relative asset paths must resolve under the site whether or not the URL has a trailing slash.
   if (file === 'index.html' && c.req.query('src') === 'qr') countScan(slug); // a scan of the shop's QR poster
   if (ribbon) c.header('cache-control', 'no-store');
-  if (f.endsWith('.html')) return c.body(readFileSync(f, 'utf8').replace(/<head([^>]*)>/i, `<head$1><base href="/s/${slug}/">`).replace(/<\/body>/i, ribbon ? `${SITE_RIBBON}</body>` : '</body>'));
+  if (f.endsWith('.html')) return c.body(readFileSync(f, 'utf8').replace(/<head([^>]*)>/i, `<head$1><base href="${base}">`).replace(/<\/body>/i, ribbon ? `${SITE_RIBBON}</body>` : '</body>'));
   return c.body(readFileSync(f));
 };
+const site = (c: any) => { const slug = c.req.param('slug'); return serveSite(c, slug, c.req.param('file') || 'index.html', `/s/${slug}/`); };
 app.get('/s/:slug', site);
 app.get('/s/:slug/', site);
 app.get('/s/:slug/:file', site);
+// A site on its owner's domain: Next's proxy (web/src/proxy.ts) sends every request for a host that isn't ours here.
+const NOT_CONNECTED = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not connected yet</title><body style="font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.25rem;color:#1d2321"><h1 style="font-size:1.4rem">This domain isn’t connected to a site yet</h1><p>If it’s yours, open your site editor from your Syncly delivery email and connect it under “Your domain”.</p><p><a href="https://hiresyncly.site" style="color:#17473b">hiresyncly.site</a></p></body>`;
+const hostSite = (c: any) => {
+  const host = String(c.req.param('host') ?? '').toLowerCase(), slug = slugForHost(host);
+  if (!slug) return c.html(NOT_CONNECTED, 404);
+  return serveSite(c, slug, c.req.param('file') || 'index.html', '/');
+};
+app.get('/h/:host', hostSite);
+app.get('/h/:host/', hostSite);
+app.get('/h/:host/:file', hostSite);
 
 // The owner's site editor, behind the private link in their delivery email: edit the facts (prices, hours, menu,
 // ordering and payment links, bank details) and the look, preview, publish, undo. Pages are re-rendered by the engine.
@@ -520,6 +533,40 @@ app.post('/api/site-edit/:token/undo', (c) => {
   const src = editable(c);
   if (src instanceof Response) return src;
   try { return c.json(editorView(undoLast(src))); } catch (e) { return fail(c, e); }
+});
+// The owner's own domain ($50 a year, domain-billing.ts): pay for the year, connect or change the domain, check on
+// it, remove it. Only for accepted sites, so a preview with its ribbon never goes out on someone's domain.
+const domainReady = (src: SiteSource) => { const o = src.orderId ? getOrder(src.orderId) : undefined; return !o || released(o); };
+app.get('/api/site-edit/:token/domain', async (c) => {
+  if (!editAllowed(c, 'domain-check', 240)) return c.json({ error: 'Too many checks from here in the last hour. Try again later.' }, 429);
+  let src = editable(c);
+  if (src instanceof Response) return src;
+  if (src.domain?.status === 'pending' && domainsOn()) src = setDomain(src, await checkDomain(src.domain).catch(() => src.domain!));
+  return c.json(await domainState(src, domainReady(src)));
+});
+app.post('/api/site-edit/:token/domain/pay', async (c) => {
+  if (!editAllowed(c, 'domain', 20)) return c.json({ error: 'Too many tries from here in the last hour. Try again later.' }, 429);
+  const src = editable(c);
+  if (src instanceof Response) return src;
+  if (!domainReady(src)) return c.json({ error: 'Accept your site on your order page first. Then you can put it on your own domain.' }, 409);
+  const b = await c.req.json().catch(() => ({} as any));
+  try { return c.json(await payForDomain(src, b.domain ? String(b.domain) : undefined)); } catch (e) { return fail(c, e); }
+});
+app.post('/api/site-edit/:token/domain', async (c) => {
+  if (!editAllowed(c, 'domain', 20)) return c.json({ error: 'Too many tries from here in the last hour. Try again later.' }, 429);
+  const src = editable(c);
+  if (src instanceof Response) return src;
+  const b = await c.req.json().catch(() => ({} as any));
+  try { const next = await connectDomain(src, String(b.domain ?? '')); return c.json(await domainState(next, true)); } catch (e) { return fail(c, e); }
+});
+app.delete('/api/site-edit/:token/domain', async (c) => {
+  if (!editAllowed(c, 'domain', 20)) return c.json({ error: 'Too many tries from here in the last hour. Try again later.' }, 429);
+  const src = editable(c);
+  if (src instanceof Response) return src;
+  try {
+    if (src.domain) { await dropDomain(src.domain); console.log(`[domains] ${src.slug} removed ${src.domain.host}`); }
+    return c.json(await domainState(setDomain(src, undefined), domainReady(src)));
+  } catch (e) { return fail(c, e); }
 });
 app.post('/api/site-edit/:token/photo', async (c) => {
   if (!editAllowed(c, 'photo', 30)) return c.json({ error: 'Too many photos from here in the last hour. Try again later.' }, 429);
@@ -749,4 +796,7 @@ serve({ fetch: app.fetch, port }, () => console.log(`outlay api on :${port} (${D
 console.log(`mail: ${MAILER ?? 'off'}${MAILER === 'resend' ? ` from ${MAIL_FROM}` : ''}`);
 if (MAILER === 'resend' && !DRY) resend({ to: 'delivered@resend.dev', subject: 'Syncly mail check', text: 'Startup check.', html: '<p>Startup check.</p>' })
   .then((r) => console.log(`mail check: Resend accepted it (${r.id})`), (e) => console.log(`mail check FAILED: ${e.message}`));
-setInterval(() => { try { sweepStatements(); } catch { /* the folder may not exist yet */ } }, 3600_000); // statements are deleted when the customer decides; any left over (unpaid quotes, undecided) go after 3 days
+setInterval(() => { try { sweepStatements(); } catch { /* the folder may not exist yet */ } }, 3600_000);
+// Domains: records checked, renewals reminded, unpaid years taken off (domain-billing.ts).
+setInterval(() => void domainTick(), 600_000);
+ // statements are deleted when the customer decides; any left over (unpaid quotes, undecided) go after 3 days

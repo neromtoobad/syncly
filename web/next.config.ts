@@ -23,7 +23,7 @@ const config: NextConfig = {
       { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
       { key: 'Content-Security-Policy', value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
     ];
-    return [{ source: '/:path*', headers: safe }, { source: '/((?!api/|s/).*)', headers: frames }, { source: '/sprites/:path*', headers: keep }, { source: '/scene/:path*', headers: keep }];
+    return [{ source: '/:path*', headers: safe }, { source: '/((?!api/|s/|h/).*)', headers: frames }, { source: '/sprites/:path*', headers: keep }, { source: '/scene/:path*', headers: keep }];
   },
   async rewrites() {
     return [
@@ -33,6 +33,9 @@ const config: NextConfig = {
       // Sites the team builds for customers, served by the API from the books volume.
       { source: '/s/:slug', destination: `${API}/s/:slug/` },
       { source: '/s/:slug/:file*', destination: `${API}/s/:slug/:file*` },
+      // Sites on their owners' own domains: Vercel (tools/syncly-sites) proxies www.theirbusiness.com/x to /h/www.theirbusiness.com/x.
+      { source: '/h/:host', destination: `${API}/h/:host` },
+      { source: '/h/:host/:file*', destination: `${API}/h/:host/:file*` },
     ];
   },
 };

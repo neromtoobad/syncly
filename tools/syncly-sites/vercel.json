@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/", "has": [{ "type": "host", "value": "(?<host>.+)" }], "destination": "https://hiresyncly.site/h/:host" },
+    { "source": "/:path+", "has": [{ "type": "host", "value": "(?<host>.+)" }], "destination": "https://hiresyncly.site/h/:host/:path+" }
+  ]
+}

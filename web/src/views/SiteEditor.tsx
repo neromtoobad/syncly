@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib.tsx';
 import { upload } from '@/views/BusinessForm.tsx';
+import DomainTab, { type Domain } from '@/views/DomainTab.tsx';
 
 type Item = { id?: string; name: string; price?: string; note?: string; category?: string };
 type Bank = { bank: string; accountName: string; accountNumber: string; note?: string };
@@ -17,13 +18,13 @@ type Facts = {
 };
 type Look = { theme: string; brand: string; headline: string; sub: string; eyebrow?: string; heroPhoto?: string; gallery: string[]; whatsappText: string; sections: string[]; hidden: string[] };
 type View = {
-  slug: string; url: string; updatedAt: string; canUndo: boolean; facts: Facts; plan: Look;
+  slug: string; url: string; updatedAt: string; canUndo: boolean; facts: Facts; plan: Look; domain?: Domain | null;
   photos: { id: string; file: string; subject: string }[]; themes: { id: string; mood: string }[];
   integrations: { id: string; label: string; group: string; hint: string }[]; scans?: Scans;
 };
-type Tab = 'sell' | 'menu' | 'notice' | 'details' | 'photos' | 'look' | 'poster';
+type Tab = 'sell' | 'menu' | 'notice' | 'details' | 'photos' | 'look' | 'poster' | 'domain';
 
-const TABS: [Tab, string][] = [['sell', 'Orders & payments'], ['menu', 'Menu & prices'], ['notice', 'Announcement'], ['poster', 'QR poster'], ['details', 'Details & hours'], ['photos', 'Photos'], ['look', 'Look']];
+const TABS: [Tab, string][] = [['sell', 'Orders & payments'], ['menu', 'Menu & prices'], ['notice', 'Announcement'], ['poster', 'QR poster'], ['details', 'Details & hours'], ['photos', 'Photos'], ['look', 'Look'], ['domain', 'Your domain']];
 const NOTICE_IDEAS = ['Closed on Monday for the public holiday', 'Weekend special: 2 for ₦5,000', 'Now delivering to Lekki and Ajah', 'New menu out now'];
 const lagosToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date());
 const GROUPS: [string, string, string][] = [
@@ -163,7 +164,8 @@ export default function SiteEditor({ token }: { token: string }) {
       {o.area ? <textarea value={value ?? ''} placeholder={o.ph} onChange={(e) => on(e.target.value)} style={{ minHeight: 76 }} /> : <input type={o.type ?? 'text'} value={value ?? ''} placeholder={o.ph} onChange={(e) => on(e.target.value)} />}
     </label>
   );
-  const live = base.url.replace(/^https?:\/\/[^/]+/, '');
+  const live = `/s/${base.slug}`; // photos load from our own address, which works with or without the owner's domain
+  const siteHref = base.domain?.status === 'live' ? base.url : live;
   const ints = base.integrations.filter((i) => !(i.group === 'social' && ['instagram', 'tiktok', 'facebook'].includes(i.id)));
 
   return (
@@ -172,7 +174,7 @@ export default function SiteEditor({ token }: { token: string }) {
         <div className="sedit__who">
           <span className="mono">Your site</span>
           <b>{base.facts.name}</b>
-          <a href={live} target="_blank" rel="noopener">{base.url.replace(/^https?:\/\//, '')} ↗</a>
+          <a href={siteHref} target="_blank" rel="noopener">{base.url.replace(/^https?:\/\//, '')} ↗</a>
         </div>
         <div className="sedit__acts">
           <span className={`sedit__state${patch.changed ? ' dirty' : ''}`}>{patch.changed ? `${patch.changed} unpublished change${patch.changed === 1 ? '' : 's'}` : 'Everything is live'}</span>
@@ -329,6 +331,8 @@ export default function SiteEditor({ token }: { token: string }) {
               <p className="hint">The gallery shows up to 8 photos (at least 3). {p.gallery.length < 3 && p.gallery.length > 0 ? 'Pick at least 3 to show a gallery.' : ''}</p>
             </div>
           )}
+
+          {tab === 'domain' && <DomainTab token={token} name={base.facts.name} onChange={(d, url) => setBase((b) => b && { ...b, domain: d, url: url ?? b.url })} />}
 
           {tab === 'look' && (
             <div className="form">
