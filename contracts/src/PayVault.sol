@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.26;
+pragma solidity 0.8.26;
 
 import {IERC20} from "./SynclyVault.sol";
 import {InvoiceBook} from "./InvoiceBook.sol";
@@ -24,7 +24,7 @@ contract PayVault {
     IERC20 public immutable usdc;
     InvoiceBook public immutable book;
     address public agent; // Syncly's CFO key
-    address public admin; // the Boss: can only rotate the agent key
+    address public immutable admin; // the Boss: can only rotate the agent key (F-22: never reassigned)
     mapping(bytes32 => Account) public accounts; // business id → its account
     mapping(bytes32 => mapping(address => bool)) public allowed; // business → supplier → may be paid automatically
     mapping(bytes32 => mapping(bytes32 => bool)) public proposed; // business → invoice → waiting for the owner
@@ -39,6 +39,7 @@ contract PayVault {
     event Approved(bytes32 indexed biz, bytes32 indexed invoice, address indexed payee, uint256 amount);
     event AgentSet(address agent);
 
+    error ZeroAddress();
     error NotOwner();
     error NotAgent();
     error NotAdmin();
@@ -65,6 +66,9 @@ contract PayVault {
     }
 
     constructor(IERC20 usdc_, InvoiceBook book_, address agent_, address admin_) {
+        if (address(usdc_) == address(0) || address(book_) == address(0) || agent_ == address(0) || admin_ == address(0)) {
+            revert ZeroAddress();
+        }
         usdc = usdc_;
         book = book_;
         agent = agent_;
@@ -89,8 +93,8 @@ contract PayVault {
     function deposit(bytes32 biz, uint96 amount) external {
         Account storage a = accounts[biz];
         if (a.owner == address(0)) revert NoAccount();
+        a.balance += amount; // F-17: effects before the external token call
         if (!usdc.transferFrom(msg.sender, address(this), amount)) revert TransferFailed();
-        a.balance += amount;
         emit Deposited(biz, msg.sender, amount);
     }
 

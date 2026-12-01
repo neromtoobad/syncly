@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.26;
+pragma solidity 0.8.26;
 
 import {IERC20, SynclyVault} from "./SynclyVault.sol";
 
@@ -27,7 +27,7 @@ contract JobEscrow {
     IERC20 public immutable usdc;
     SynclyVault public immutable vault;
     address public operator;
-    address public admin;
+    address public immutable admin; // F-22: never reassigned
     uint64 public acceptWindow = 48 hours;
     uint64 public revisionWindow = 24 hours;
     mapping(bytes32 => Job) public jobs;
@@ -40,7 +40,10 @@ contract JobEscrow {
     event JobRejected(bytes32 indexed id, uint256 refund, uint256 bond);
     event JobRefundedLate(bytes32 indexed id, uint256 refund, uint256 bond);
     event JobCancelled(bytes32 indexed id);
+    event OperatorSet(address indexed previous, address indexed current);
 
+    error ZeroAddress();
+    error BadJob();
     error NotOperator();
     error NotAdmin();
     error NotCustomer();
@@ -56,14 +59,19 @@ contract JobEscrow {
     }
 
     constructor(IERC20 usdc_, SynclyVault vault_, address operator_, address admin_) {
+        if (address(usdc_) == address(0) || address(vault_) == address(0) || operator_ == address(0) || admin_ == address(0)) {
+            revert ZeroAddress();
+        }
         usdc = usdc_;
         vault = vault_;
         operator = operator_;
         admin = admin_;
+        emit OperatorSet(address(0), operator_);
     }
 
     function setOperator(address operator_) external {
         if (msg.sender != admin) revert NotAdmin();
+        emit OperatorSet(operator, operator_);
         operator = operator_;
     }
 
@@ -79,6 +87,8 @@ contract JobEscrow {
         onlyOperator
     {
         if (jobs[id].state != State.None) revert Exists();
+        // F-15: a job needs a real customer to refund, and a delivery deadline after the funding deadline
+        if (customer == address(0) || deliverBy <= fundBy) revert BadJob();
         jobs[id] = Job(customer, amount, bond, fundBy, deliverBy, 0, false, State.Open, specHash, bytes32(0));
         vault.lockBond(id, bond);
         emit JobOpened(id, customer, amount, bond, specHash, deliverBy);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.26;
+pragma solidity 0.8.26;
 
 import {IERC20} from "./SynclyVault.sol";
 
@@ -41,6 +41,7 @@ contract InvoiceBook {
     event BookerSet(address who, bool allowed);
     event OwnerSet(address owner);
 
+    error ZeroAddress();
     error NotOwner();
     error NotBooker();
     error Exists();
@@ -58,6 +59,10 @@ contract InvoiceBook {
 
     constructor(IERC20 usdc_, address owner_, address feeTo_, uint16 feeBps_, address booker_) {
         if (feeBps_ > MAX_FEE_BPS) revert FeeTooHigh();
+        // F-12: a zero fee recipient would make every fee-bearing payment revert
+        if (address(usdc_) == address(0) || owner_ == address(0) || feeTo_ == address(0) || booker_ == address(0)) {
+            revert ZeroAddress();
+        }
         usdc = usdc_;
         owner = owner_;
         feeTo = feeTo_;
@@ -102,6 +107,7 @@ contract InvoiceBook {
 
     function setFee(uint16 feeBps_, address feeTo_) external onlyOwner {
         if (feeBps_ > MAX_FEE_BPS) revert FeeTooHigh();
+        if (feeTo_ == address(0)) revert ZeroAddress();
         feeBps = feeBps_;
         feeTo = feeTo_;
         emit FeeSet(feeBps_, feeTo_);
@@ -113,6 +119,7 @@ contract InvoiceBook {
     }
 
     function setOwner(address owner_) external onlyOwner {
+        if (owner_ == address(0)) revert ZeroAddress();
         owner = owner_;
         emit OwnerSet(owner_);
     }

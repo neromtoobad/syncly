@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.26;
+pragma solidity 0.8.26;
 
 import {IERC20} from "./SynclyVault.sol";
 import {JobEscrow} from "./JobEscrow.sol";
@@ -31,6 +31,8 @@ contract NairaDesk {
     event AgentSet(address agent);
     event OwnerSet(address owner);
 
+    error ZeroAddress();
+    error ZeroJob();
     error NotAgent();
     error NotOwner();
     error AlreadyPaid();
@@ -51,6 +53,9 @@ contract NairaDesk {
     }
 
     constructor(IERC20 usdc_, JobEscrow escrow_, address agent_, address owner_, uint96 perPayCap_, uint96 dayCap_) {
+        if (address(usdc_) == address(0) || address(escrow_) == address(0) || agent_ == address(0) || owner_ == address(0)) {
+            revert ZeroAddress();
+        }
         usdc = usdc_;
         escrow = escrow_;
         agent = agent_;
@@ -64,6 +69,8 @@ contract NairaDesk {
     /// Fund `job`'s escrow for the naira payment `ref`. The job must be open, for this desk as its customer;
     /// the escrow pulls exactly its price. A ref pays once, and a job is paid once.
     function fund(bytes32 job, bytes32 ref) external onlyAgent {
+        // F-07: a zero job id would leave `jobFor[ref]` looking unused and let one payment fund two jobs
+        if (job == bytes32(0)) revert ZeroJob();
         if (ref == bytes32(0) || jobFor[ref] != bytes32(0) || refFor[job] != bytes32(0)) revert AlreadyPaid();
         (address customer, uint96 amount,,,,,, JobEscrow.State state,,) = escrow.jobs(job);
         if (customer != address(this)) revert NotOurJob();
@@ -119,6 +126,7 @@ contract NairaDesk {
     }
 
     function setOwner(address owner_) external onlyOwner {
+        if (owner_ == address(0)) revert ZeroAddress();
         owner = owner_;
         emit OwnerSet(owner_);
     }

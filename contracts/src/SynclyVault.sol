@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.26;
+pragma solidity 0.8.26;
 
 interface IERC20 {
     function transfer(address to, uint256 value) external returns (bool);
@@ -81,7 +81,11 @@ contract SynclyVault {
     event ExpertSet(address indexed expert, bool approved);
     event PolicySet(uint256 reserveFloor, uint256 maxMove, uint256 epochToolBudget, uint256 promoCapPerEpoch);
     event OwnerWithdrew(Bucket indexed from, address indexed to, uint256 amount);
+    event CfoSet(address indexed previous, address indexed current);
+    event EscrowSet(address indexed previous, address indexed current);
+    event OwnerSet(address indexed previous, address indexed current);
 
+    error ZeroAddress();
     error NotOwner();
     error NotCfo();
     error NotEscrow();
@@ -111,11 +115,16 @@ contract SynclyVault {
     }
 
     constructor(IERC20 usdc_, IGatewayWallet gateway_, address owner_, address cfo_) {
+        if (address(usdc_) == address(0) || address(gateway_) == address(0) || owner_ == address(0) || cfo_ == address(0)) {
+            revert ZeroAddress();
+        }
         usdc = usdc_;
         gateway = gateway_;
         owner = owner_;
         cfo = cfo_;
         epoch = 1;
+        emit OwnerSet(address(0), owner_);
+        emit CfoSet(address(0), cfo_);
     }
 
     // ----------------------------------------------------------------- views
@@ -155,6 +164,11 @@ contract SynclyVault {
 
     function move(Bucket from, Bucket to, uint256 amount, bytes32 reason) external onlyCfo {
         if (amount > maxMove) revert NeedsCoSign();
+        if (from == Bucket.PROMO) {
+            // F-05: money leaving PROMO counts against the per-epoch promo cap on every CFO path
+            if (epochPromo + amount > promoCapPerEpoch) revert OverPromoCap();
+            epochPromo += amount;
+        }
         _move(from, to, amount, reason, false);
     }
 
@@ -170,6 +184,7 @@ contract SynclyVault {
 
     /// Spend from PROMO (free first jobs) by moving it into TOOLS, capped per epoch.
     function promoToTools(uint256 amount, bytes32 jobId) external onlyCfo {
+        if (amount > maxMove) revert NeedsCoSign(); // F-04: same single-move limit as `move`
         if (epochPromo + amount > promoCapPerEpoch) revert OverPromoCap();
         epochPromo += amount;
         _move(Bucket.PROMO, Bucket.TOOLS, amount, jobId, false);
@@ -215,7 +230,7 @@ contract SynclyVault {
         if (bucket[t] < amount) revert Insufficient(Bucket.TOOLS);
         bucket[t] -= amount;
         a.toppedUp += uint128(amount);
-        usdc.approve(address(gateway), amount);
+        require(usdc.approve(address(gateway), amount), "approve");
         gateway.depositFor(address(usdc), agent, amount);
         emit TopUp(agent, epoch, amount, reason);
     }
@@ -327,14 +342,18 @@ contract SynclyVault {
     }
 
     function setCfo(address cfo_) external onlyOwner {
+        emit CfoSet(cfo, cfo_);
         cfo = cfo_;
     }
 
     function setEscrow(address escrow_) external onlyOwner {
+        emit EscrowSet(escrow, escrow_);
         escrow = escrow_;
     }
 
     function setOwner(address owner_) external onlyOwner {
+        if (owner_ == address(0)) revert ZeroAddress();
+        emit OwnerSet(owner, owner_);
         owner = owner_;
     }
 
