@@ -20,6 +20,7 @@ const SHOWCASE: Record<string, string> = {
   website: 'Three live customer websites built by Syncly, on phones',
   'content-pack': 'One post designed for the feed, Stories and X',
   'ad-launch': 'Two sponsored ads with a Send message button',
+  'ad-campaign': 'Two sponsored ads with a Send message button',
   'motion-ad': 'Frames from a promo video: the hook, a dish, the menu grid and the order card',
   flyers: 'A WhatsApp Status flyer, an Instagram flyer and an A4 flyer with a WhatsApp QR code',
   'product-photos': 'A phone photo of a dish, and the ready-to-sell copy with its price and WhatsApp number',
@@ -38,7 +39,7 @@ export function Preview({ id }: { id: string }) {
     case 'content-pack': return (
       <div className="pv pv-posts">{['#f2c14e', '#2e7a38', '#c0392b', '#13271c', '#e8dcc6', '#c8902f'].map((c, i) => <i key={i} style={{ background: c }}><span>♥ {[812, 340, 1.2, 96, 455, 2.1][i]}{i === 2 || i === 5 ? 'k' : ''}</span></i>)}</div>
     );
-    case 'ad-launch': return (
+    case 'ad-launch': case 'ad-campaign': return (
       <div className="pv pv-ads">{['Party trays from ₦25k', 'Hot, on time, every time'].map((t, i) => <div key={t} className="ad" style={{ ['--r' as any]: `${i ? 5 : -5}deg` }}><span className="sp">Sponsored</span><i className="img" style={{ background: i ? '#2e7a38' : '#c0392b' }} /><b>{t}</b><span className="cta">Send message</span></div>)}</div>
     );
     case 'motion-ad': return (

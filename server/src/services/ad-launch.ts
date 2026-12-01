@@ -27,26 +27,26 @@ import { promoVideo, squareOf, type PromoOut } from '../promo-video.ts';
 import { MUSIC_LICENSE } from '../music.ts';
 import type { Storyboard } from '../promo.ts';
 
-type Goal = 'messages' | 'sales' | 'calls' | 'visits' | 'followers';
-type Money = { amount: number; currency: string; daily: number; text: string };
+export type Goal = 'messages' | 'sales' | 'calls' | 'visits' | 'followers';
+export type Money = { amount: number; currency: string; daily: number; text: string };
 type Spec = {
   business: string; product: string; offer: string; price?: string; cta: string; niche: string; location: string; area: string; city: string;
   audience: string; mood: string; scene: string; instagram?: string; website?: string; whatsapp?: string; phone?: string; address?: string;
   goal: Goal; budget?: Money; platforms: ('meta' | 'tiktok')[];
 };
-type Ad = { n: number; brand: string; platform: string; format: string; days?: number; text: string; cta?: string; url: string };
-type Angle = { name: string; idea: string; hook: string; scene: string; cites: number[] };
+export type Ad = { n: number; brand: string; platform: string; format: string; days?: number; text: string; cta?: string; url: string };
+export type Angle = { name: string; idea: string; hook: string; scene: string; cites: number[] };
 type Copy = { overlay: string; primary: string[]; headline: string[]; tiktok: string };
-type Read = { readable: boolean; platform?: string; objective?: string; resultType?: string; spend?: number; currency?: string; reach?: number; impressions?: number; results?: number; costPerResult?: number; linkClicks?: number; ctr?: number; frequency?: number; days?: number };
-type Finding = { title: string; detail: string; fix: string };
+export type Read = { readable: boolean; platform?: string; objective?: string; resultType?: string; spend?: number; currency?: string; reach?: number; impressions?: number; results?: number; costPerResult?: number; linkClicks?: number; ctr?: number; frequency?: number; days?: number };
+export type Finding = { title: string; detail: string; fix: string };
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const csvCell = (v: unknown) => { const s = v === undefined || v === null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+export const csvCell = (v: unknown) => { const s = v === undefined || v === null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const errMsg = (e: any) => String(e?.message ?? e);
-const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? v : typeof v === 'string' && v.trim() && isFinite(Number(v.replace(/,/g, ''))) ? Number(v.replace(/,/g, '')) : undefined);
+export const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? v : typeof v === 'string' && v.trim() && isFinite(Number(v.replace(/,/g, ''))) ? Number(v.replace(/,/g, '')) : undefined);
 const SYMBOL: Record<string, string> = { NGN: '₦', USD: '$', GBP: '£', EUR: '€', GHS: 'GH₵', KES: 'KSh ' };
-const money = (n: number, cur = 'NGN') => `${SYMBOL[cur] ?? `${cur} `}${Math.round(n).toLocaleString('en-NG')}`;
-const digits = (s: string) => (s.match(/\d[\d,.]*/g) ?? []).map((x) => x.replace(/[,.]+$/, '').replace(/,/g, '')).filter((x) => x.length);
+export const money = (n: number, cur = 'NGN') => `${SYMBOL[cur] ?? `${cur} `}${Math.round(n).toLocaleString('en-NG')}`;
+export const digits = (s: string) => (s.match(/\d[\d,.]*/g) ?? []).map((x) => x.replace(/[,.]+$/, '').replace(/,/g, '')).filter((x) => x.length);
 
 /** "₦5,000 a day", "N5k daily", "100k a month", "$10/day" → a daily amount. A total is spread over the 7-day test. */
 export function parseBudget(text: string | undefined, nigeria = true): Money | undefined {
@@ -61,7 +61,7 @@ export function parseBudget(text: string | undefined, nigeria = true): Money | u
 }
 
 /** What each goal is called in Meta Ads Manager, and the button that goes with it. */
-const META: Record<Goal, { objective: string; where: string; button: string; boost?: string; result: string }> = {
+export const META: Record<Goal, { objective: string; where: string; button: string; boost?: string; result: string }> = {
   messages: { objective: 'Engagement', where: 'Messaging apps, then WhatsApp', button: 'Send WhatsApp message', boost: 'More messages, then WhatsApp', result: 'messages' },
   sales: { objective: 'Sales', where: 'Website', button: 'Shop now', boost: 'More website visits', result: 'website visits that buy' },
   calls: { objective: 'Engagement', where: 'Calls', button: 'Call now', result: 'calls' },
@@ -113,7 +113,7 @@ const toJpeg = (png: Buffer) => ffmpeg({ 'x.png': png }, (f, out) => ['-i', f['x
 
 // ---------- what their own ads show: numbers read off the screenshot, verdicts from fixed rules
 
-function diagnose(r: Read, goal: Goal): Finding[] {
+export function diagnose(r: Read, goal: Goal): Finding[] {
   const out: Finding[] = [];
   const cur = r.currency ?? 'NGN';
   const paidFor = `${r.objective ?? ''} ${r.resultType ?? ''}`;
@@ -421,7 +421,7 @@ export const adLaunch = {
   },
 };
 
-function dryAds(q: string) {
+export function dryAds(q: string) {
   return { metadata: { success: true, count: 3 }, data: [
     { id: '1111', brand_name: 'Chowdeck', display_format: 'video', publisher_platform: 'instagram', description: `Hungry? ${q} delivered hot in 30 minutes. Order in the app.`, cta_title: 'Order now', running_duration: { days: 64 } },
     { id: '2222', brand_name: 'PartyTrays NG', display_format: 'image', publisher_platform: 'facebook', description: 'Small chops trays from ₦25,000. Book your date on WhatsApp.', cta_title: 'Send WhatsApp message', running_duration: { days: 41 } },

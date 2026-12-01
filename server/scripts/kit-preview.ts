@@ -1,4 +1,5 @@
 // node scripts/kit-preview.ts <outdir> [case…]      (KIT_REAL=1 node --env-file=.env … for a real, paid run)
+// KIT_SERVICE=ad-campaign runs the Ad Campaign on the same cases (with a ₦5,000-a-day budget) instead of the Content Kit.
 // Runs the whole Content Kit job in dry mode on fixture photos, with zero paid calls: the model answers come from
 // src/services/content-kit.fixtures.ts, and each image "edit" is served a stand-in picture from the case's folder (in
 // call order), so the flyer and posts are typeset on real photos. Every design still measures itself (cut-off,
@@ -73,13 +74,14 @@ if (!REAL) {
 }
 
 const { saveUpload } = await import('../src/uploads.ts');
-const contentKit = (await import('../src/services/index.ts')).SERVICES['content-kit']; // through the index: mail.ts and the services import each other
+const SERVICE = process.env.KIT_SERVICE ?? 'content-kit';
+const contentKit = (await import('../src/services/index.ts')).SERVICES[SERVICE]; // through the index: mail.ts and the services import each other
 const photos: string[] = [];
 for (const f of fx.photos) photos.push((await saveUpload(readFileSync(f))).id);
 const logo = fx.logo && existsSync(fx.logo) ? (await saveUpload(readFileSync(fx.logo))).id : undefined;
-const details = { ...fx.details, photos, ...(logo ? { logo } : {}) } as any;
+const details = { ...fx.details, photos, ...(logo ? { logo } : {}), ...(SERVICE === 'ad-campaign' ? { adBudget: '₦5,000 a day', adGoal: 'messages', adPlatforms: ['meta', 'tiktok'] } : {}) } as any;
 const t0 = Date.now();
-const job = await contentKit.run(`Content kit for ${details.name}`, { details });
+const job = await contentKit.run(`${SERVICE === 'ad-campaign' ? 'An ad campaign' : 'Content kit'} for ${details.name}: ${details.offer}${details.price ? `, ${details.price}` : ''}`, { details });
 console.log(`${name}: ${job.status}${job.error ? ` (${job.error})` : ''} in ${((Date.now() - t0) / 1000).toFixed(1)} s, ${job.files.length} files`);
 for (const f of job.files) writeFileSync(join(dir, f.name), f.content as any);
 writeFileSync(join(dir, 'delivery.md'), job.deliverable ?? '');

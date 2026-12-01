@@ -16,6 +16,7 @@ import { findCustomers } from './find-customers.ts';
 import { moneyReport } from './money-report.ts';
 import { flyers } from './flyers.ts';
 import { contentKit } from './content-kit.ts';
+import { adCampaign } from './ad-campaign.ts';
 import type { Job } from '../job.ts';
 import type { BusinessDetails } from '../details.ts';
 
@@ -34,6 +35,7 @@ export const SERVICES: Record<string, Runnable> = {
   [moneyReport.id]: moneyReport,
   [flyers.id]: flyers,
   [contentKit.id]: contentKit,
+  [adCampaign.id]: adCampaign,
   [videoAd.id]: videoAd,
   [aiAnswerAudit.id]: aiAnswerAudit,
   [bestPrice.id]: bestPrice,
@@ -75,7 +77,14 @@ export const CATALOG = [
     example: 'Content for Tolu’s Small Chops in Lagos, Instagram @tolussmallchops',
   },
   {
-    id: 'ad-launch', name: 'Ad Campaign', dept: 'Marketing', live: true, priceUsd: 1, listedCostUsd: 0.9, etaMin: 4,
+    id: 'ad-campaign', name: 'Ad Campaign', dept: 'Marketing', live: true, priceUsd: 1, listedCostUsd: 0.6, etaMin: 9,
+    tagline: 'Ads ready to run on Instagram, Facebook and TikTok: 3 designed ads, a promo video in every shape, the copy and a 7-day budget plan.',
+    youGet: ['3 ads, each on a different reason to buy, in feed and Story sizes, set on your own product photos with your logo, price and how to order', 'A 12–24 s promo video of your products in vertical, square and landscape, cut on the beat to licensed music', 'Primary text, headlines and TikTok captions for every ad, ready to paste', 'Who to target, your budget split into a 7-day test, when to stop or scale, and step-by-step setup', 'Already boosting? Send a screenshot and we tell you what to change', 'Every price and claim checked against your order, and every ad and video scene checked for cut-off text and the wrong photo before delivery'],
+    team: ['researcher', 'scout', 'analyst', 'writer', 'illustrator', 'producer', 'auditor', 'messenger'],
+    example: 'Ads for Tolu’s Small Chops party trays, ₦25,000 for 20 guests, orders on WhatsApp 0803 555 0142, ₦5,000 a day',
+  },
+  {
+    id: 'ad-launch', name: 'Ad Campaign (old)', dept: 'Marketing', live: false, priceUsd: 1, listedCostUsd: 0.9, etaMin: 4,
     tagline: 'A ready-to-run Instagram, Facebook and TikTok ad campaign: designs, a video per ad, copy and a 7-day budget plan.',
     youGet: ['3 ad angles built on ads in your niche that have kept running for 30+ days', 'Feed and Story creatives for each, made from your own product photo, a different layout per angle', 'A 10 s video for each angle, cut on the beat with your real product photo, and copy to paste for Instagram, Facebook and TikTok', 'Who to target, your budget split into a 7-day test, and step-by-step setup', 'Already boosting? Send a screenshot and we tell you what to change'],
     team: ['researcher', 'scout', 'analyst', 'writer', 'illustrator', 'producer', 'auditor', 'messenger'],

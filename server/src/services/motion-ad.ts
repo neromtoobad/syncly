@@ -28,7 +28,7 @@ import { parseMenu } from '../site/facts.ts';
 const KIT = new URL('../../assets/reel/', import.meta.url).pathname;
 const kit = (f: string) => readFileSync(join(KIT, f), 'utf8');
 const FORMATS = { vertical: [1080, 1920], square: [1080, 1080], landscape: [1920, 1080] } as const;
-type Format = keyof typeof FORMATS;
+export type Format = keyof typeof FORMATS;
 type Spec = { business: string; offer: string; points: string[]; prices: string[]; cta: string; palette: string; format: Format; seconds: number; website?: string; mood: string; kind?: 'app' | 'business'; area?: string };
 
 export const motionAd = {
@@ -41,44 +41,16 @@ export const motionAd = {
     const job = new Job(this.id, brief, this.policy, opts.orderId);
     const work = mkdtempSync(join(tmpdir(), 'syncly-reel-'));
     try {
-      job.log('researcher', 'parse', 'the offer, the moments worth showing, and the format');
-      const spec = parseJson<Spec>(
-        await llm(job, 'researcher', [
-          { role: 'system', content: 'Parse a request for a short motion ad for a small business. Reply JSON only: {"business": name, "offer": what they sell (one sentence), "points": [3-5 short selling points stated in the brief], "prices": [prices exactly as stated in the brief, else []], "cta": the call to action exactly as given (e.g. "Order on WhatsApp 0803 555 0142", "Book at site.com"), "palette": colours they asked for or their brand colours if stated, else "", "format": "vertical" (default, for Reels/TikTok/Status) | "square" | "landscape", "seconds": 16 (default; 12-24, a multiple of 2), "website": url or null, "mood": e.g. "warm and playful", "premium and calm", "kind": "app" if what they sell is software, an app or an online platform, else "business", "area": the city or area they serve if stated, else null}' },
-          { role: 'user', content: brief },
-        ], 'parse the ad brief', { model: MODELS.fast, maxTokens: 500, json: true,
-          dry: () => JSON.stringify({ business: 'Tolu’s Small Chops', offer: 'Small chops trays for parties and offices in Lagos', points: ['Puff-puff, samosa, spring rolls, gizzard', 'Delivered hot, on time', 'Trays for 20 to 200 guests'], prices: ['₦25,000 for 20 guests'], cta: 'Order on WhatsApp 0803 555 0142', palette: 'warm red, gold and cream', format: 'landscape', seconds: 24, website: null, mood: 'warm and playful' }) }),
-        { business: brief.slice(0, 40), offer: brief, points: [], prices: [], cta: '', palette: '', format: 'vertical', seconds: 16, mood: 'warm' },
-      );
-      // The order form's values are exact: they override what was read from the brief.
+      const spec = await parseSpec(job, brief);
       // Their Instagram and website fill in what they didn't (logo, photos, WhatsApp, colour, prices); a copy, so the
       // order keeps what the owner wrote, and what they gave always comes first
       const { d, text: pageText, notes: brandNotes } = await withBrandKit(job, opts.details);
-      if (d) {
-        spec.business = d.name;
-        spec.offer = d.promote ? `${d.promote} (${d.offer})` : d.offer;
-        if (d.format) spec.format = d.format;
-        if (d.length) spec.seconds = d.length;
-        if (d.colour) spec.palette = `${d.colour} as the brand colour${spec.palette ? `; ${spec.palette}` : ''}`;
-        if (d.tone) spec.mood = d.tone;
-        spec.website = d.website; // the form decides, so a website that didn't open (dropped above) isn't read again from the brief
-        const menu = parseMenu(d.menu).filter((m) => m.price).slice(0, 4).map((m) => `${m.name}: ${m.price}`);
-        spec.prices = [...(d.price ? [`${d.promote ?? d.offer}: ${d.price}`] : []), ...menu];
-        const n = d.whatsapp ?? d.phone;
-        spec.cta = d.cta === 'call' && n ? `Call ${n}` : d.cta === 'visit' && d.address ? `Visit us at ${d.address}` : d.cta === 'website' && d.website ? `Order at ${d.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}` : d.cta === 'dm' && d.instagram ? `DM @${d.instagram} on Instagram` : n ? `Order on WhatsApp ${n}` : spec.cta;
-      }
+      applyDetails(spec, d);
       const format: Format = spec.format in FORMATS ? spec.format : 'vertical';
       const [W, H] = FORMATS[format];
       const seconds = Math.max(12, Math.min(24, Math.round((spec.seconds || 16) / 2) * 2));
       const fps = 30;
-
-      let siteText = pageText;
-      if (spec.website) {
-        try {
-          job.log('reader', 'read', `${spec.website} for real copy, prices and colours`);
-          siteText = [siteText, (await webRead(job, 'reader', [spec.website.startsWith('http') ? spec.website : `https://${spec.website}`], 'read the business\'s site'))[0]?.text.slice(0, 3000) ?? ''].filter(Boolean).join('\n\n');
-        } catch (e: any) { job.log('reader', 'skip', `site unreadable (${String(e?.message ?? e).slice(0, 50)})`); }
-      }
+      const siteText = await readSite(job, spec, pageText);
 
       // The owner's logo and product photos, if they uploaded any, go into the scene folder.
       const images: { name: string; about: string; buf: Buffer }[] = [];
@@ -173,6 +145,68 @@ ${kit('template.html')}`;
 };
 
 type Look = { problems: string[]; stills: { t: number; png: Buffer }[] };
+
+/** The brief, read into a spec. */
+async function parseSpec(job: Job, brief: string): Promise<Spec> {
+  job.log('researcher', 'parse', 'the offer, the moments worth showing, and the format');
+  return parseJson<Spec>(
+    await llm(job, 'researcher', [
+      { role: 'system', content: 'Parse a request for a short motion ad for a small business. Reply JSON only: {"business": name, "offer": what they sell (one sentence), "points": [3-5 short selling points stated in the brief], "prices": [prices exactly as stated in the brief, else []], "cta": the call to action exactly as given (e.g. "Order on WhatsApp 0803 555 0142", "Book at site.com"), "palette": colours they asked for or their brand colours if stated, else "", "format": "vertical" (default, for Reels/TikTok/Status) | "square" | "landscape", "seconds": 16 (default; 12-24, a multiple of 2), "website": url or null, "mood": e.g. "warm and playful", "premium and calm", "kind": "app" if what they sell is software, an app or an online platform, else "business", "area": the city or area they serve if stated, else null}' },
+      { role: 'user', content: brief },
+    ], 'parse the ad brief', { model: MODELS.fast, maxTokens: 500, json: true,
+      dry: () => JSON.stringify({ business: 'Tolu’s Small Chops', offer: 'Small chops trays for parties and offices in Lagos', points: ['Puff-puff, samosa, spring rolls, gizzard', 'Delivered hot, on time', 'Trays for 20 to 200 guests'], prices: ['₦25,000 for 20 guests'], cta: 'Order on WhatsApp 0803 555 0142', palette: 'warm red, gold and cream', format: 'landscape', seconds: 24, website: null, mood: 'warm and playful' }) }),
+    { business: brief.slice(0, 40), offer: brief, points: [], prices: [], cta: '', palette: '', format: 'vertical', seconds: 16, mood: 'warm' },
+  );
+}
+
+/** The order form's values are exact: they override what was read from the brief. */
+function applyDetails(spec: Spec, d: BusinessDetails | undefined) {
+  if (!d) return;
+  spec.business = d.name;
+  spec.offer = d.promote ? `${d.promote} (${d.offer})` : d.offer;
+  if (d.format) spec.format = d.format;
+  if (d.length) spec.seconds = d.length;
+  if (d.colour) spec.palette = `${d.colour} as the brand colour${spec.palette ? `; ${spec.palette}` : ''}`;
+  if (d.tone) spec.mood = d.tone;
+  spec.website = d.website; // the form decides, so a website that didn't open (dropped above) isn't read again from the brief
+  const menu = parseMenu(d.menu).filter((m) => m.price).slice(0, 4).map((m) => `${m.name}: ${m.price}`);
+  spec.prices = [...(d.price ? [`${d.promote ?? d.offer}: ${d.price}`] : []), ...menu];
+  const n = d.whatsapp ?? d.phone;
+  spec.cta = d.cta === 'call' && n ? `Call ${n}` : d.cta === 'visit' && d.address ? `Visit us at ${d.address}` : d.cta === 'website' && d.website ? `Order at ${d.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}` : d.cta === 'dm' && d.instagram ? `DM @${d.instagram} on Instagram` : n ? `Order on WhatsApp ${n}` : spec.cta;
+}
+
+/** Their site's words, for real copy, prices and colours. */
+async function readSite(job: Job, spec: Spec, pageText: string): Promise<string> {
+  let siteText = pageText;
+  if (spec.website) {
+    try {
+      job.log('reader', 'read', `${spec.website} for real copy, prices and colours`);
+      siteText = [siteText, (await webRead(job, 'reader', [spec.website.startsWith('http') ? spec.website : `https://${spec.website}`], 'read the business\'s site'))[0]?.text.slice(0, 3000) ?? ''].filter(Boolean).join('\n\n');
+    } catch (e: any) { job.log('reader', 'skip', `site unreadable (${String(e?.message ?? e).slice(0, 50)})`); }
+  }
+  return siteText;
+}
+
+/** The promo video inside another service's job (the Ad Campaign): the same storyboard, review and renders as
+ *  Promo Video, in every shape, its files named after `stem`. Returns what the review still saw; never throws. */
+export async function campaignVideo(job: Job, brief: string, k: { d?: BusinessDetails; text: string }, o: { stem: string; seconds?: number }): Promise<{ ok: boolean; problems: string[]; what: string[]; files: { format: Format; name: string }[]; seconds: number; track?: Track }> {
+  const work = mkdtempSync(join(tmpdir(), 'syncly-reel-'));
+  try {
+    const spec = await parseSpec(job, brief);
+    applyDetails(spec, k.d);
+    const format: Format = k.d?.format ?? 'vertical';
+    spec.seconds = k.d?.length ?? o.seconds ?? 16;
+    const seconds = Math.max(12, Math.min(24, Math.round(spec.seconds / 2) * 2));
+    const siteText = await readSite(job, spec, k.text);
+    const made = await promoScene(job, { spec, brief, siteText, format, size: [...FORMATS[format]] as [number, number], seconds, fps: 30, work, logo: k.d?.logo, uploads: k.d?.photos ?? [] });
+    const out = await renderShapes(job, { file: made.file, size: [...FORMATS[format]] as [number, number], seconds: made.seconds, fps: 30, work, look: made.look, track: made.track, format, rewrite: made.rewrite, stem: o.stem });
+    return { ok: true, problems: made.look.problems, what: made.what, files: [{ format, name: `${o.stem}.mp4` }, ...out.extra.map((x) => ({ format: x.format, name: `${o.stem}-${x.format}.mp4` }))], seconds: made.seconds, track: made.track };
+  } catch (e: any) {
+    job.log('producer', 'skip', `the video: ${String(e?.message ?? e).slice(0, 80)}`);
+    return { ok: false, problems: [`the video did not render (${String(e?.message ?? e).slice(0, 80)})`], what: [], files: [], seconds: 0 };
+  } finally { rmSync(work, { recursive: true, force: true }); }
+}
+
 
 /** Stills of every scene, checked in code and by a vision model for anything unreadable, cut off or broken. */
 async function review(job: Job, business: string, file: string, size: [number, number], seconds: number): Promise<Look> {
@@ -281,9 +315,10 @@ Rules: use ONLY facts in the brief and the site text; never invent prices, disco
   return { file, look, track, rewrite, seconds: total(), what: [`${sb.scenes.length} full-frame scenes: ${kinds.join(', ')}, cut on the beat`, track ? `Music: "${track.title}" by ${track.author}, licensed from Mixkit: free to use on social media and in online ads, not for TV or radio` : `Music: an original "${music!.label}" track in ${music!.key}, made for this ad`, (() => { const shown = new Set(sb.scenes.flatMap((x: any) => [x.photo, ...(x.photos ?? [])].filter(Boolean))); const site = [...shown].filter((n) => String(n).startsWith('site-')).length; return shown.size ? `${shown.size} pictures on screen${site ? ` (${site} from your website)` : ''}` : 'type and colour only (send photos for product scenes)'; })()] };
 }
 
-/** Score, render, package. */
-async function finish(job: Job, o: { notes?: string[]; spec: Spec; file: string; size: [number, number]; seconds: number; fps: number; work: string; look: Look; scene: string; what: string[]; track?: Track; tempo?: number; format?: Format; rewrite?: (size: [number, number], dir: string) => string }): Promise<Job> {
-  const { spec, size, seconds, fps, look } = o;
+/** Score, render every shape. The main video is `<stem>.mp4`, the other shapes `<stem>-<shape>.mp4`, a cover frame
+ *  `poster.jpg` (Promo Video) or `<stem>-poster.jpg`. */
+async function renderShapes(job: Job, o: { file: string; size: [number, number]; seconds: number; fps: number; work: string; look: Look; track?: Track; tempo?: number; format?: Format; rewrite?: (size: [number, number], dir: string) => string; stem: string }) {
+  const { size, seconds, fps, look, stem } = o;
   let wav: Buffer | undefined, levelled = false;
   if (o.track && o.rewrite) {
     // a promo: the track aimed so its lift lands on the logo hit, one take, a real sound on every action the page
@@ -308,7 +343,7 @@ async function finish(job: Job, o: { notes?: string[]; spec: Spec; file: string;
   const mp4 = readFileSync(out);
   if (mp4.length < 100_000) throw new Error('the render came out empty');
   const poster = await ffmpeg({ 'in.png': look.stills[Math.min(1, look.stills.length - 1)].png }, (f, p) => ['-i', f['in.png'], '-q:v', '3', p], 'jpg');
-  job.files.push({ name: 'motion-ad.mp4', content: mp4 }, { name: 'poster.jpg', content: poster });
+  job.files.push({ name: `${stem}.mp4`, content: mp4 }, { name: stem === 'motion-ad' ? 'poster.jpg' : `${stem}-poster.jpg`, content: poster });
   // the other shapes from the same storyboard and soundtrack: square for the feed, landscape for YouTube, Facebook and
   // a website, vertical for Reels, TikTok and Status. One that fails to render is left out; the main video stands.
   const extra: { format: Format; frames: number }[] = [];
@@ -322,13 +357,20 @@ async function finish(job: Job, o: { notes?: string[]; spec: Spec; file: string;
         const r2 = await renderReel(file, size, out2, { workers: 2, audio: wav, levelled });
         const buf = readFileSync(out2);
         if (buf.length < 100_000) throw new Error('the render came out empty');
-        job.files.push({ name: `motion-ad-${f}.mp4`, content: buf });
+        job.files.push({ name: `${stem}-${f}.mp4`, content: buf });
         extra.push({ format: f, frames: r2.frames });
         job.save();
       } catch (e: any) { job.log('producer', 'skip', `${f} version: ${String(e?.message ?? e).slice(0, 60)}`); }
       finally { rmSync(dir, { recursive: true, force: true }); }
     }
   }
+  return { r, extra };
+}
+
+/** Score, render, package. */
+async function finish(job: Job, o: { notes?: string[]; spec: Spec; file: string; size: [number, number]; seconds: number; fps: number; work: string; look: Look; scene: string; what: string[]; track?: Track; tempo?: number; format?: Format; rewrite?: (size: [number, number], dir: string) => string }): Promise<Job> {
+  const { spec, size, seconds, fps, look } = o;
+  const { r, extra } = await renderShapes(job, { ...o, stem: 'motion-ad' });
   const WHERE: Record<Format, string> = { vertical: 'Reels, TikTok, Stories and WhatsApp Status', square: 'the Instagram and Facebook feed', landscape: 'YouTube, Facebook, X and your website' };
   if (!o.file.endsWith('index.html') || o.scene.includes('Reel.define')) job.files.push({ name: 'scene.html', content: o.scene });
   job.deliverable = [

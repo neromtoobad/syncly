@@ -69,7 +69,7 @@ const FRAME: Record<ShotKind, string> = {
 
 const T1 = ['-threads', '1'];
 const jpg = (buf: Buffer, vf: string, q = 3) => ffmpeg({ in: buf }, (f, o) => ['-i', f.in, '-vf', `${vf},format=yuvj420p`, '-q:v', String(q), '-frames:v', '1', ...T1, o], 'jpg');
-const shrink = (buf: Buffer, max: number, q = 4) => jpg(buf, `scale=w='min(${max},iw)':h='min(${max},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos`, q);
+export const shrink = (buf: Buffer, max: number, q = 4) => jpg(buf, `scale=w='min(${max},iw)':h='min(${max},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos`, q);
 const coverTo = (buf: Buffer, w: number, h: number) => jpg(buf, `scale=${w}:${h}:force_original_aspect_ratio=increase:flags=lanczos,crop=${w}:${h},setsar=1`, 2);
 const rgba = (buf: Buffer, w: number, h: number) => ffmpeg({ in: buf }, (f, o) => ['-i', f.in, '-vf', `scale=${w}:${h}:flags=area,format=rgba`, '-f', 'rawvideo', '-frames:v', '1', ...T1, o], 'raw');
 
@@ -83,7 +83,7 @@ const dist = (p: number[], q: number[]) => Math.hypot(p[0] - q[0], p[1] - q[1], 
 const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)] ?? 255; };
 
 /** The photo's background, measured on its outer ring: plain (one colour) and/or near-white. */
-async function backdrop(buf: Buffer): Promise<{ plain: boolean; white: boolean; bg: number[] }> {
+export async function backdrop(buf: Buffer): Promise<{ plain: boolean; white: boolean; bg: number[] }> {
   const N = 120, px = await rgba(buf, N, N), e = 4, ring: number[][] = [];
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (x < e || y < e || x >= N - e || y >= N - e) { const i = (y * N + x) * 4; ring.push([px[i], px[i + 1], px[i + 2]]); }
   const bg = [0, 1, 2].map((c) => median(ring.map((p) => p[c])));
@@ -564,7 +564,7 @@ const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1
 const quote = (t: string) => String(t || '').split('\n').map((l) => `> ${l}`).join('\n');
 const csvCell = (v: unknown) => { const s = v === undefined || v === null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 
-function ctaFor(d: BusinessDetails): { label: string; value?: string; kind: string } {
+export function ctaFor(d: BusinessDetails): { label: string; value?: string; kind: string } {
   const verb = ['beauty', 'creative', 'health', 'events', 'professional'].includes(d.kind) ? 'Book' : 'Order';
   const wa = realNumber(d.whatsapp) ? d.whatsapp : undefined, ph = realNumber(d.phone) ? d.phone : wa;
   const site = d.website?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
@@ -667,7 +667,7 @@ let mismatchFired = false;
 const testMismatch = (names: string[]) => (process.env.KIT_TEST_MISMATCH === '1' && !mismatchFired && names.includes('post-4-feed.png') && (mismatchFired = true)
   ? ['post-4-feed', 'post-4-story'].map((file) => ({ file, note: "Text says 'MAIN PRODUCT' but the photo shows another product - product name does not match the image." })) : []);
 
-async function reviewLoop(job: Job, set: Planned[], business: string, hero?: KitPhoto): Promise<Planned[]> {
+export async function reviewLoop(job: Job, set: Planned[], business: string, hero?: KitPhoto): Promise<Planned[]> {
   const render = async (items: Planned[]) => {
     const layout: unknown[] = [];
     let bufs: Buffer[] = [];

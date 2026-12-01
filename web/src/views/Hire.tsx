@@ -10,7 +10,7 @@ import type { Address, Hex } from 'viem';
 import BusinessForm, { type Details } from './BusinessForm.tsx';
 
 // Services that take the structured business form instead of a one-line brief.
-const FORM_SERVICES = new Set(['website', 'content-pack', 'motion-ad', 'ad-launch', 'product-photos', 'get-found', 'buy-smart', 'flyers', 'content-kit', 'money-report']);
+const FORM_SERVICES = new Set(['website', 'content-pack', 'motion-ad', 'ad-launch', 'product-photos', 'get-found', 'buy-smart', 'flyers', 'content-kit', 'ad-campaign', 'money-report']);
 
 // One-line examples for the services ordered in a sentence (the rest use the business form).
 const EXAMPLES: Record<string, string[]> = {

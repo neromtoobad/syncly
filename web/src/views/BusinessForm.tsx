@@ -51,6 +51,7 @@ const FLOWS: Record<string, { id: StepId; title: string }[]> = {
   'content-pack': [{ id: 'business', title: 'Your business' }, { id: 'links', title: 'Your accounts' }, { id: 'content', title: 'The content' }],
   'motion-ad': [{ id: 'business', title: 'Your business' }, { id: 'ad', title: 'The ad' }],
   'ad-launch': [{ id: 'business', title: 'Your business' }, { id: 'ad', title: 'The offer' }, { id: 'plan', title: 'Budget & goal' }],
+  'ad-campaign': [{ id: 'business', title: 'Your business' }, { id: 'ad', title: 'The offer' }, { id: 'plan', title: 'Budget & goal' }],
   'product-photos': [{ id: 'business', title: 'Your business' }, { id: 'shots', title: 'Your photos' }],
   'get-found': [{ id: 'business', title: 'Your business' }, { id: 'audit', title: 'Your market' }],
   'buy-smart': [{ id: 'business', title: 'Your business' }, { id: 'buy', title: 'What to buy' }],
@@ -149,7 +150,7 @@ export default function BusinessForm({ service, onSubmit, busy, email, setEmail,
   const why: Partial<Record<StepId, string>> = {
     business: service === 'get-found' ? 'Add the business name, what you sell, and the area or city.' : 'Add the business name and what you sell.',
     contact: 'Add at least one way customers can reach you.', content: 'Pick at least one platform.',
-    ad: !d.promote.trim() ? (['motion-ad', 'ad-launch'].includes(service) && service === 'motion-ad' ? 'Add your Instagram or website, or say what the ad is for.' : 'Say what the ad is for.') : 'Add the contact detail for your call to action.',
+    ad: !d.promote.trim() ? (['motion-ad', 'ad-launch', 'ad-campaign'].includes(service) && service === 'motion-ad' ? 'Add your Instagram or website, or say what the ad is for.' : 'Say what the ad is for.') : 'Add the contact detail for your call to action.',
     flyer: d.flyerKind === 'pricelist' && !d.menu.trim() ? 'Add your items and prices.' : !d.promote.trim() && d.flyerKind !== 'pricelist' ? 'Say what the flyer is for.' : 'Add how customers reach you.',
     statement: 'Upload your bank statement.',
     kit: !(d.photos.length > 0 || d.instagram.trim() || d.website.trim()) ? 'Add 1 to 3 photos of what you sell, or your Instagram.' : 'Add how customers reach you.',
@@ -193,7 +194,7 @@ export default function BusinessForm({ service, onSubmit, busy, email, setEmail,
     <div className="checks">{options.map(([v, l]) => <button type="button" key={v} className={`chip click${d[k] === v ? ' on' : ''}`} onClick={() => set(k, v)}>{l}</button>)}</div>
   );
   const notes = (hint: string) => <label className="field">Anything else <span className="hint">{hint}</span><textarea style={{ minHeight: 80 }} value={d.notes} onChange={(e) => set('notes', e.target.value)} /></label>;
-  const emailHint: Record<string, string> = { flyers: 'We send your flyers here.', 'content-kit': 'We send your content kit here.', 'money-report': 'We send the private link to your report here, and only here.', website: 'We send the finished site here.', 'content-pack': 'We send your content pack here.', 'motion-ad': 'We send your motion ad here.', 'ad-launch': 'We send your ads and the plan here.', 'product-photos': 'We send your photos here.', 'get-found': 'We send the report here.', 'buy-smart': 'We send the best offers and the seller checks here.' };
+  const emailHint: Record<string, string> = { flyers: 'We send your flyers here.', 'content-kit': 'We send your content kit here.', 'money-report': 'We send the private link to your report here, and only here.', website: 'We send the finished site here.', 'content-pack': 'We send your content pack here.', 'motion-ad': 'We send your motion ad here.', 'ad-campaign': 'We send your ads, the video and the plan here.', 'ad-launch': 'We send your ads and the plan here.', 'product-photos': 'We send your photos here.', 'get-found': 'We send the report here.', 'buy-smart': 'We send the best offers and the seller checks here.' };
 
   return (
     <div className="bform">
@@ -301,7 +302,7 @@ export default function BusinessForm({ service, onSubmit, busy, email, setEmail,
 
       {cur === 'ad' && (
         <div className="form">
-          {['motion-ad', 'ad-launch'].includes(service) && (
+          {['motion-ad', 'ad-launch', 'ad-campaign'].includes(service) && (
             <>
               <div className="note">Add your Instagram or website and we take your logo, best product photos, prices and WhatsApp number from it.{service === 'motion-ad' ? ' Then everything below is optional.' : ' Then only what the ad is for is needed.'}</div>
               <div className="two-up">{text('instagram', 'Instagram', '@yourbusiness')}{text('website', 'Website', 'yourbusiness.com')}</div>
@@ -311,15 +312,15 @@ export default function BusinessForm({ service, onSubmit, busy, email, setEmail,
           {text('price', 'Price to show', '₦12,000', 'Optional. Shown exactly as you write it.')}
           <div className="field">What should people do? {pick('cta', CTAS)}</div>
           {(d.cta === 'whatsapp' || d.cta === 'call') && text('whatsapp', d.cta === 'call' ? 'Phone number' : 'WhatsApp number', '0812 345 6789', undefined, 'tel')}
-          {d.cta === 'dm' && !['motion-ad', 'ad-launch'].includes(service) && text('instagram', 'Instagram', '@yourbusiness')}
-          {d.cta === 'website' && !['motion-ad', 'ad-launch'].includes(service) && text('website', 'Website', 'yourbusiness.com')}
+          {d.cta === 'dm' && !['motion-ad', 'ad-launch', 'ad-campaign'].includes(service) && text('instagram', 'Instagram', '@yourbusiness')}
+          {d.cta === 'website' && !['motion-ad', 'ad-launch', 'ad-campaign'].includes(service) && text('website', 'Website', 'yourbusiness.com')}
           {d.cta === 'visit' && text('address', 'Address', '5 Admiralty Way, Lekki Phase 1')}
           {service === 'motion-ad' && <div className="field">Format {pick('format', [['vertical', 'Vertical · Reels, TikTok, Status'], ['square', 'Square · feed'], ['landscape', 'Landscape · X, YouTube, website']])}</div>}
           {service === 'motion-ad' && <div className="field">Length <div className="checks">{[12, 16, 20, 24].map((n) => <button type="button" key={n} className={`chip click${d.length === n ? ' on' : ''}`} onClick={() => set('length', n)}>{n} s</button>)}</div></div>}
-          {photosField(service === 'ad-launch' ? 'Your product photo: we stage the real thing for each ad and the video. Add 1–3; the first is used.' : 'Optional, up to 3. They appear inside the motion design.', 3)}
-          {logoField(service === 'ad-launch' ? 'Optional. It goes on every ad and the end card.' : 'Optional. It closes the ad.')}
+          {photosField(service === 'ad-campaign' ? 'Clear photos of what you sell: every ad is set on them, and they star in the video. Add 1–4, the best first.' : service === 'ad-launch' ? 'Your product photo: we stage the real thing for each ad and the video. Add 1–3; the first is used.' : 'Optional, up to 3. They appear inside the motion design.', service === 'ad-campaign' ? 4 : 3)}
+          {logoField(service === 'ad-launch' || service === 'ad-campaign' ? 'Optional. It goes on every ad and the end card.' : 'Optional. It closes the ad.')}
           {colourField('Choose for me')}
-          {service !== 'ad-launch' && notes('Optional: the mood, words to use, anything to avoid.')}
+          {service !== 'ad-launch' && service !== 'ad-campaign' && notes('Optional: the mood, words to use, anything to avoid.')}
         </div>
       )}
 

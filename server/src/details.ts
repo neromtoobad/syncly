@@ -94,11 +94,12 @@ const RELEVANT: Record<string, (keyof BusinessDetails)[]> = {
   'ad-launch': ['promote', 'price', 'cta', 'whatsapp', 'phone', 'instagram', 'website', 'address', 'colour', 'notes', 'logo', 'photos', 'competitors', 'adGoal', 'adBudget', 'adPlatforms', 'audience', 'adResults'],
   'product-photos': ['product', 'uses', 'look', 'colour', 'notes', 'logo', 'photos', 'price', 'whatsapp'],
   'buy-smart': ['items', 'deliverTo', 'budget', 'condition', 'sellers', 'notes'],
+  'ad-campaign': ['promote', 'price', 'menu', 'cta', 'whatsapp', 'phone', 'instagram', 'website', 'address', 'tone', 'colour', 'notes', 'logo', 'photos', 'product', 'adGoal', 'adBudget', 'adPlatforms', 'audience', 'adResults'],
   'content-kit': ['product', 'promote', 'price', 'menu', 'cta', 'whatsapp', 'phone', 'instagram', 'website', 'address', 'tone', 'colour', 'notes', 'logo', 'photos'],
   flyers: ['flyerKind', 'promote', 'price', 'menu', 'cta', 'whatsapp', 'phone', 'instagram', 'website', 'address', 'colour', 'notes', 'logo', 'photos'],
   'money-report': ['statements', 'notes'],
 };
-const AD_SERVICES = ['motion-ad', 'video-ad', 'ad-launch'];
+const AD_SERVICES = ['motion-ad', 'video-ad', 'ad-launch', 'ad-campaign'];
 // A shopping list has to name a product: "Buy it" or "two items" gives the Researcher nothing to price.
 const FILLER = /^(buy|get|me|it|this|that|these|those|something|stuff|things?|items?|some|an?|the|one|two|three|four|five|six|seven|eight|nine|ten|few|many|\d+)$/;
 export const vagueItems = (s: string) => !s.toLowerCase().split(/[^a-z0-9]+/).some((w) => w.length >= 2 && !FILLER.test(w));
@@ -200,7 +201,7 @@ export function detailsBrief(d: BusinessDetails, service: string): string {
     d.platforms?.length && service === 'content-pack' && `Platforms: ${d.platforms.join(', ')}`, d.goal && `Goal: ${d.goal}`, d.tone && `Tone: ${d.tone}`,
     d.competitors?.length && `Competitors: ${d.competitors.map((c) => (service === 'get-found' ? c : `@${c}`)).join(', ')}`,
     d.questions && `Questions customers ask:\n${d.questions}`, d.searches && `Customers search for: ${d.searches}`, d.research && `Wants to know about the market: ${d.research}`,
-    d.adGoal && `Ad goal: ${GOAL[d.adGoal]}`, d.adBudget && `Ad budget: ${d.adBudget}`, d.adPlatforms?.length && service === 'ad-launch' && `Run on: ${d.adPlatforms.map((p) => (p === 'meta' ? 'Instagram and Facebook' : 'TikTok')).join(', ')}`,
+    d.adGoal && `Ad goal: ${GOAL[d.adGoal]}`, d.adBudget && `Ad budget: ${d.adBudget}`, d.adPlatforms?.length && (service === 'ad-launch' || service === 'ad-campaign') && `Run on: ${d.adPlatforms.map((p) => (p === 'meta' ? 'Instagram and Facebook' : 'TikTok')).join(', ')}`,
     d.audience && `Who buys: ${d.audience}`, d.adResults?.length && `Current ad results: ${d.adResults.length} screenshot${d.adResults.length === 1 ? '' : 's'}`,
     d.product && `Product: ${d.product}`, d.uses?.length && service === 'product-photos' && `For: ${d.uses.map((u) => ({ whatsapp: 'WhatsApp catalogue and Status', marketplace: 'Jumia, Jiji and Konga listings' } as Record<string, string>)[u] ?? u).join(', ')}`, d.look && `Look: ${d.look}`,
     d.items && `To buy:\n${d.items}`, d.condition && d.condition !== 'any' && `Condition: ${d.condition}`, d.budget && `Budget: ${d.budget}`, d.deliverTo && `Deliver to: ${d.deliverTo}`,

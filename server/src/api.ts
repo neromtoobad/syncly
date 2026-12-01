@@ -211,7 +211,7 @@ const unlocked = (o: { privateKey?: string }, c?: any) => !o.privateKey || (!!c 
  *  theirs (accepted, or a free job), with their order key. Everyone else, and the customer before they accept, gets
  *  the preview: a teaser of the text and watermarked media. Orders from before keys existed keep the old rule. */
 const full = (o: Order, c?: any) => (!!c && isOwner(c)) || (released(o) && (!o.customerKey || sameSecret(keyOf(c), o.customerKey)));
-const WHAT: Record<string, string> = { 'money-report': 'report', 'get-found': 'report', 'buy-smart': 'report', 'find-customers': 'list', 'ad-launch': 'campaign plan' };
+const WHAT: Record<string, string> = { 'money-report': 'report', 'get-found': 'report', 'buy-smart': 'report', 'find-customers': 'list', 'ad-launch': 'campaign plan', 'ad-campaign': 'campaign plan' };
 
 /** The public shape of an order: runs expanded, email masked, live job progress attached. A private order without
  *  its key shows only its progress: no brief, details, step notes, findings or files. */

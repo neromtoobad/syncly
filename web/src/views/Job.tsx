@@ -148,7 +148,7 @@ function PaperReceipt({ o, receipt }: { o: Order; receipt: Receipt[] }) {
 }
 
 // Services that use a logo and photos: before asking for a revision, the customer can add theirs
-const FILE_SERVICES = ['motion-ad', 'video-ad', 'ad-launch', 'flyers', 'content-kit', 'content-pack', 'website', 'product-photos'];
+const FILE_SERVICES = ['ad-campaign', 'motion-ad', 'video-ad', 'ad-launch', 'flyers', 'content-kit', 'content-pack', 'website', 'product-photos'];
 function AddFiles({ id, service, email }: { id: string; service: string; email?: string }) {
   const [logo, setLogo] = useState(false);
   const [photos, setPhotos] = useState(0);
