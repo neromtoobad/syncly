@@ -144,19 +144,21 @@ export function renderSite(plan0: Plan, f: Facts, photos: Photo[], opts: { url: 
   const ACTION_ICON: Record<Action, string> = { whatsapp: ICON.whatsapp, book: ICON.whatsapp, call: ICON.phone, directions: ICON.pin, menu: ICON.arrow };
   const btn = (a: Action, cls = 'btn-primary', c?: CtaCopy) => { const h = actionHref(a, c); return h ? `<a class="btn ${cls}" href="${esc(h)}"${/^https?:/.test(h) ? ' target="_blank" rel="noopener"' : ''}>${a === 'menu' ? '' : ACTION_ICON[a]}<span>${esc(c?.label ?? ACTION_LABEL[a])}</span>${a === 'menu' ? `<span class="arr" aria-hidden="true">${caps ? '→' : '↓'}</span>` : ''}</a>` : ''; };
   const link = (a: Action, c?: CtaCopy) => { const h = actionHref(a, c); return h ? `<a class="tlink" href="${esc(h)}"${/^https?:/.test(h) ? ' target="_blank" rel="noopener"' : ''}>${esc(c?.label ?? (a === 'whatsapp' ? 'Or just chat on WhatsApp' : ACTION_LABEL[a]))}</a>` : ''; };
-  const img = (id: string | undefined, sizes: string, cls = '', eager = false) => {
+  // eager: 'high' for the first thing on screen; true for photos that are on screen at load but not the main one
+  // (the reel's other panels flashed black when lazy); false for everything further down.
+  const img = (id: string | undefined, sizes: string, cls = '', eager: boolean | 'high' = false) => {
     const p = id ? ph.get(id) : undefined;
     if (!p) return '';
     const pos = { top: '50% 20%', bottom: '50% 80%', left: '25% 50%', right: '75% 50%', center: '50% 50%' }[p.focus ?? 'center'];
-    return `<img class="${cls}" src="${esc(p.file)}" alt="${esc(p.subject || f.name)}" width="${p.w}" height="${p.h}" sizes="${sizes}" style="object-position:${pos}"${eager ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"'}>`;
+    return `<img class="${cls}" src="${esc(p.file)}" alt="${esc(p.subject || f.name)}" width="${p.w}" height="${p.h}" sizes="${sizes}" style="object-position:${pos}"${eager === 'high' ? ' fetchpriority="high"' : eager ? '' : ' loading="lazy" decoding="async"'}>`;
   };
   const where = [f.area, f.city].filter(Boolean).join(', ');
   /** One photo in the site's framing device. */
-  const framed = (id: string | undefined, sizes: string, o: { eager?: boolean; cls?: string; caption?: string; r?: number; fr?: typeof frame } = {}) => {
+  const framed = (id: string | undefined, sizes: string, o: { eager?: boolean | 'high'; cls?: string; caption?: string; r?: number; fr?: typeof frame } = {}) => {
     const p = id ? ph.get(id) : undefined;
     if (!p) return '';
     const fr = o.fr ?? frame;
-    const im = img(id, sizes, '', o.eager);
+    const im = img(id, sizes, '', o.eager ?? false);
     if (fr === 'polaroid') return `<figure class="pol ${o.cls ?? ''}" style="--r:${o.r ?? 2.5}deg">${im}${o.caption ? `<figcaption>${esc(o.caption)}</figcaption>` : ''}</figure>`;
     if (fr === 'arch') return `<figure class="arch ${o.cls ?? ''}">${im}</figure>`;
     if (fr === 'viewfinder') {
@@ -320,18 +322,18 @@ export function renderSite(plan0: Plan, f: Facts, photos: Photo[], opts: { url: 
   const badge = (frame === 'polaroid' && (chat || hasOffer)) ? `<a class="badge" href="${hasOffer ? '#offer' : esc(wa())}" aria-label="${esc(hasOffer ? ACTION_LABEL.menu : ACTION_LABEL.whatsapp)}"><span class="badge-disc"></span><svg viewBox="0 0 200 200" aria-hidden="true"><defs><path id="bc" d="M100,100 m-74,0 a74,74 0 1,1 148,0 a74,74 0 1,1 -148,0"/></defs><text><textPath href="#bc" textLength="460">${esc(badgeText.repeat(badgeText.length > 30 ? 1 : 2))}</textPath></text></svg><span class="core">${hasOffer ? '↓' : '→'}</span></a>` : '';
   let hero: string;
   if (hr.variant === 'reel' && reelIds.length >= 3) {
-    const panels = reelIds.map((id, j) => { const nm = itemOfPhoto.get(id); return `<figure class="panel${j === 0 ? ' on' : ''}" data-panel tabindex="0" aria-label="${esc(nm ?? `Photo ${j + 1} of ${reelIds.length}`)}">${img(id, j === 0 ? '(min-width: 900px) 62vw, 100vw' : '(min-width: 900px) 40vw, 100vw', '', j === 0)}<span class="spine"><b>${esc(nm ?? String(j + 1).padStart(2, '0'))}</b><span class="pl" aria-hidden="true">+</span></span><figcaption class="panel-cap"><span class="label">${String(j + 1).padStart(2, '0')} / ${String(reelIds.length).padStart(2, '0')}${nm ? '' : ` · ${esc(f.name)}`}</span>${nm ? `<b class="panel-nm">${esc(nm)}</b>` : ''}</figcaption></figure>`; }).join('');
+    const panels = reelIds.map((id, j) => { const nm = itemOfPhoto.get(id); return `<figure class="panel${j === 0 ? ' on' : ''}" data-panel tabindex="0" aria-label="${esc(nm ?? `Photo ${j + 1} of ${reelIds.length}`)}">${img(id, j === 0 ? '(min-width: 900px) 62vw, 100vw' : '(min-width: 900px) 40vw, 100vw', '', j === 0 ? 'high' : true)}<span class="spine"><b>${esc(nm ?? String(j + 1).padStart(2, '0'))}</b><span class="pl" aria-hidden="true">+</span></span><figcaption class="panel-cap"><span class="label">${String(j + 1).padStart(2, '0')} / ${String(reelIds.length).padStart(2, '0')}${nm ? '' : ` · ${esc(f.name)}`}</span>${nm ? `<b class="panel-nm">${esc(nm)}</b>` : ''}</figcaption></figure>`; }).join('');
     hero = `<header id="top" class="hero hero-reel"><div class="reel bleed" data-reel>${panels}</div><div class="wrap reel-text"><div class="reel-main">${hr.eyebrow ? `<p class="label hero-eyebrow"><span class="dot" aria-hidden="true"></span>${esc(hr.eyebrow)}</p>` : ''}${h1}</div><div class="reel-side"><p class="hero-sub">${esc(hr.sub)}</p>${heroBtns}</div></div>${factsRow ? `<div class="wrap">${factsRow}</div>` : ''}</header>`;
   } else if (hr.variant === 'photo') {
-    hero = `<header id="top" class="hero hero-photo">${img(hr.photo, '100vw', 'hero-bg', true)}<div class="scrim"></div><div class="wrap hero-in">${heroText}</div></header>`;
+    hero = `<header id="top" class="hero hero-photo">${img(hr.photo, '100vw', 'hero-bg', 'high')}<div class="scrim"></div><div class="wrap hero-in">${heroText}</div></header>`;
   } else if (hr.variant === 'split' || hr.variant === 'screen' || hr.variant === 'reel') {
     const fr = hr.variant === 'screen' && frame === 'none' ? 'viewfinder' : frame;
     const visual = fr === 'polaroid'
-      ? `<div class="collage${collageIds.length ? '' : ' solo'}">${framed(hr.photo, '(min-width: 900px) 30vw, 70vw', { eager: true, cls: 'p0', r: 2.5, caption: itemOfPhoto.get(hr.photo!), fr })}${collageIds.map((id, j) => framed(id, '(min-width: 900px) 18vw, 40vw', { cls: `p${j + 1}`, r: j ? 6 : -7, caption: itemOfPhoto.get(id), fr })).join('')}${note ? `<p class="hand-note" aria-hidden="true">${esc(note)}</p>` : ''}${badge}</div>`
-      : framed(hr.photo, '(min-width: 900px) 45vw, 100vw', { eager: true, cls: 'hero-frame', fr });
+      ? `<div class="collage${collageIds.length ? '' : ' solo'}">${framed(hr.photo, '(min-width: 900px) 30vw, 70vw', { eager: 'high', cls: 'p0', r: 2.5, caption: itemOfPhoto.get(hr.photo!), fr })}${collageIds.map((id, j) => framed(id, '(min-width: 900px) 18vw, 40vw', { eager: true, cls: `p${j + 1}`, r: j ? 6 : -7, caption: itemOfPhoto.get(id), fr })).join('')}${note ? `<p class="hand-note" aria-hidden="true">${esc(note)}</p>` : ''}${badge}</div>`
+      : framed(hr.photo, '(min-width: 900px) 45vw, 100vw', { eager: 'high', cls: 'hero-frame', fr });
     hero = `<header id="top" class="hero hero-split hero-${hr.variant}${work ? ' work-first' : ''} fr-${fr}"><div class="wrap two hero-in"><div class="hero-text">${heroText}</div><div class="hero-img">${visual}</div></div></header>`;
   } else if (hr.variant === 'stack') {
-    hero = `<header id="top" class="hero hero-stack"><div class="wrap hero-in">${heroText}</div><div class="bleed"><div class="hero-img tile">${img(hr.photo, '100vw', '', true)}</div></div></header>`;
+    hero = `<header id="top" class="hero hero-stack"><div class="wrap hero-in">${heroText}</div><div class="bleed"><div class="hero-img tile">${img(hr.photo, '100vw', '', 'high')}</div></div></header>`;
   } else {
     hero = `<header id="top" class="hero hero-type"><div class="wrap hero-in"><span class="monogram" aria-hidden="true">${esc(f.name.replace(/^(the|le|la)\s+/i, '').charAt(0))}</span>${heroText}</div></header>`;
   }

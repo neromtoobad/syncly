@@ -286,6 +286,30 @@ ${css}
       const tg = document.querySelector('.tag'); if (tg) tg.style.bottom = (parseFloat(getComputedStyle(tg).bottom) - g) + 'px';
     }
   }
+  // split, side by side: a short headline left a hole above it in the column; it grows into the room instead, up to
+  // 1.6x, and stops a step before a word runs past the column or the lines run past the space
+  if (document.body.classList.contains('L-split') && document.querySelector('.col')) {
+    const h = document.querySelector('.col .h1'), inner = h && h.firstElementChild;
+    if (h && inner) {
+      let s = parseFloat(getComputedStyle(h).fontSize); const max = s * 1.6; let g = 40;
+      while (s < max && g-- > 0) { const n = s * 1.04; h.style.fontSize = n + 'px'; if (over(h, inner)) { h.style.fontSize = s + 'px'; break; } s = n; }
+    }
+    // still a hole under the name: the price leaves the photo's corner and stands in it, large
+    const col = document.querySelector('.col'), tg = document.querySelector('.tag'), mk = col.firstElementChild, hd = col.querySelector('.hd, .h1');
+    const firstLine = hd && hd.firstElementChild;
+    const hole = mk && firstLine ? firstLine.getBoundingClientRect().top - mk.getBoundingClientRect().bottom : 0;
+    if (tg && hole > innerHeight * 0.16) {
+      // inside the headline group (which sits at the bottom) it stands just above the words; else under the name
+      if (hd.classList.contains('hd')) hd.prepend(tg); else mk.after(tg);
+      tg.style.position = 'static'; tg.style.alignSelf = 'flex-start'; tg.style.flex = 'none';
+      tg.style.margin = hd.classList.contains('hd') ? '0 0 ' + (hole * 0.1) + 'px' : (hole * 0.12) + 'px 0 0';
+      tg.style.maxWidth = '100%';
+      let fs = parseFloat(getComputedStyle(tg).fontSize); const cap = fs * 1.7; let k = 30;
+      const room = () => tg.scrollWidth <= col.clientWidth - 6 && !over(hd, hd.firstElementChild) && col.scrollHeight <= col.clientHeight + 1;
+      while (fs < cap && k-- > 0) { const n = fs * 1.05; tg.style.fontSize = n + 'px'; if (!room()) { tg.style.fontSize = fs + 'px'; break; } fs = n; }
+      if (!room()) { col.parentElement.appendChild(tg); tg.removeAttribute('style'); } // didn't fit after all: back on the photo
+    }
+  }
   // split, tall: the words on top leave room above the headline; the photo rises into most of it
   if (document.body.classList.contains('L-split') && document.querySelector('.top') && document.querySelector('.rule')) {
     const top = document.querySelector('.top'), hd = top.querySelector('.hd, .h1'), ph = document.querySelector('.ph'), rule = document.querySelector('.rule');
