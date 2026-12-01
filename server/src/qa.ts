@@ -6,7 +6,7 @@ import { DRY } from './config.ts';
 import { PUBLIC_URL, resend } from './mail.ts';
 
 /** Notes a customer would see at a glance: these get another round, and the owner hears about any that survive. */
-const SEVERE = /cut off|cut-off|cropp|clipped|overlap|spill|overflow|off[- ]?frame|off the (frame|edge|screen)|placeholder|lorem|silhouette|blank|empty|broken|missing|not load|unreadable|illegible|hard to read|too small to read|low contrast|misspel|typo|wrong (photo|picture|image|product|logo)|doesn'?t (show|match)|does not (show|match)|not (the|their) (logo|product)|unrelated|duplicate|repeated|distort|stretched|pixelat|blurry/i;
+const SEVERE = /cut off|cut-off|cropp|clipped|overlap|spill|overflow|off[- ]?frame|off the (frame|edge|screen)|placeholder|lorem|silhouette|blank|empty|broken|missing|not load|unreadable|illegible|hard to read|too small to read|low contrast|misspel|typo|wrong (photo|picture|image|product|logo)|doesn'?t (show|match)|does not (show|match)|not (the|their) (logo|product)|unrelated|duplicate|repeated|distort|stretched|pixelat|blurry|isn'?t in the sources|not in the sources|invented/i;
 
 export const severe = (notes: string[]) => notes.filter((n) => SEVERE.test(n));
 

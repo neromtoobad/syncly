@@ -15,6 +15,7 @@ import { HOSTS, llm, mapsSearch, parseJson, webRead, type Place } from '../tools
 import { AISA, aisa, dataforseo, ortho } from '../sellers.ts';
 import { download, ffmpeg, image } from '../media.ts';
 import { htmlToPng, screenshots } from '../browser.ts';
+import { alertOwner, reviewLine, roundsFor } from '../qa.ts';
 import { zip } from '../zip.ts';
 import { MAIL_BUDGET_USD, MAIL_HOST, PUBLIC_URL } from '../mail.ts';
 import { norm, parseHours, parseMenu, parseTestimonials, type Facts, type Item, type Kind, type Photo, type Review } from '../site/facts.ts';
@@ -317,17 +318,21 @@ Reply with JSON only: {"theme","brand","frame","title","description","hero":{"va
           { role: 'system', content: 'You review a small-business website from three screenshots: the first screen on a phone, the full page on a phone, the full page on a laptop. Answer each question yes or no: q1 Is every piece of text easy to read (good contrast, not over a busy part of a photo)? q2 Is anything overlapping, cut off or spilling out of its box? q3 Are there empty, broken or placeholder-looking areas? q4 Does the first phone screen show what the business sells and a WhatsApp or call button? q5 Do the photos look right where they are (no awkward crops, no text-heavy flyers, no repeated photo)? q6 Does it look like a finished, premium site made for this business? Then list issues, each phrased as a change to the plan (for example "hero photo p3 is too busy for text on top: use hero variant split", "gallery uses a dark blurry photo p5: drop it", "headline wraps to 5 lines on the phone: shorten it"). Reply JSON only: {"answers":{"q1":"yes|no",…},"issues":[…]} with no issues if all answers are good.' },
           { role: 'user', content: [{ type: 'text', text: `${spec.business}: phone first screen, phone full page, laptop full page.` }, ...(['phone-top', 'phone', 'laptop'] as const).map((k) => ({ type: 'image_url' as const, image_url: { url: `data:image/jpeg;base64,${jpg[k].toString('base64')}` } }))] },
         ], 'look at the site on a phone and a laptop', { model: MODELS.vision, maxTokens: 900, json: true, maxUsd: 0.15, dry: () => JSON.stringify({ answers: { q1: 'yes', q2: 'yes', q3: 'yes', q4: 'yes', q5: 'yes', q6: 'yes' }, issues: [] }) }), { issues: [] });
+        // test hook (demo mode only): a problem that never goes away, to exercise the fix rounds and the hold
+        if (DRY && process.env.SITE_TEST_ISSUE) (v.issues ??= []).push('the WhatsApp button text is cut off on the phone');
         return { jpg, issues: v.issues ?? [] };
       };
       publish();
       let look = await review();
 
-      // 8. One round of fixes, made in the plan only (the design system itself is never touched)
-      if (issues.length || look.issues.length) {
-        job.log('illustrator', 'revise', `${issues.length + look.issues.length} issues from the copy checks and the visual review`);
+      // 8. Fix rounds, made in the plan only (the design system itself is never touched): two while a problem a
+      // customer would see is open, one for minor notes. Whatever survives goes to the shared gate (qa.ts).
+      for (let round = 1; round <= roundsFor([...issues, ...look.issues]); round++) {
+        job.log('illustrator', 'revise', `round ${round}: ${issues.length + look.issues.length} issues from the copy checks and the visual review`);
         const fixed = await planWith([{ role: 'system', content: system }, { role: 'user', content: user }, { role: 'assistant', content: JSON.stringify(plan) },
           { role: 'user', content: `Fix every issue by changing the plan (theme, hero variant, photo choices, copy, section order or variants). Return the full corrected plan as JSON only.\n- ${[...issues, ...look.issues].join('\n- ')}` }], 'fix the plan');
-        if (fixed) {
+        if (!fixed) break;
+        {
           ({ plan, notes } = validatePlan(fixed, facts, photos, candidates));
           plan = matchItemPhotos(plan, facts, photos);
           plan = prefer(plan);
@@ -376,8 +381,8 @@ Reply with JSON only: {"theme","brand","frame","title","description","hero":{"va
         posters ? `- **A QR poster for your shop:** \`qr-poster.pdf\` prints on A4 for your wall or counter, and \`qr-status.png\` is sized for your WhatsApp Status. Every scan is counted in your site editor, where you can make more (counter cards, WhatsApp, Chowdeck, Google review or pay-by-transfer codes)` : '',
         Object.keys(links).length || facts.bank ? `- **Where you already sell:** ${[...Object.keys(links).map((k) => k[0].toUpperCase() + k.slice(1)), ...(facts.bank ? ['pay-by-transfer details with a copy button'] : [])].join(', ')}${chow?.items.length ? ` (your Chowdeck menu and prices were read straight from your store)` : ''}` : '',
         `## Checks`,
-        `- **Facts:** every price, phone number, address and review on the page comes from your listing, your posts or your brief; the page can't show one that doesn't.${issues.length ? ` Open notes on the copy: ${issues.join('; ')}.` : ''}`,
-        `- **Looked at on a phone and a laptop** by a vision model${look.issues.length ? '; its notes went back to the designer. Ask for a revision if anything still looks off to you' : ': no problems found'}.`,
+        `- **Facts:** every price, phone number, address and review on the page comes from your listing, your posts or your brief; the page can't show one that doesn't.`,
+        reviewLine('The site, on a phone and a laptop,', [...issues, ...look.issues]),
         scores ? `- **Lighthouse (mobile):** ${Object.entries(scores).map(([k, v]) => `${k.replace(/[-_]/g, ' ')} ${v}`).join(' · ')}` : '- **Lighthouse:** runs on the live page once it is published on the public server.',
         notes.length ? `- **Adjusted automatically:** ${notes.join('; ')}.` : '',
         `## Changes`,
@@ -385,6 +390,7 @@ Reply with JSON only: {"theme","brand","frame","title","description","hero":{"va
         `Or ask for a revision on this order and say what to change. To use your own domain, point it at any static host and upload the zip.`,
       ].filter(Boolean).join('\n\n');
       job.qa = { verdict: issues.length || look.issues.length ? 'revise' : 'pass', notes: [...issues, ...look.issues].join(' | ') || `site live at /s/${slug}; ${plan.theme} theme`, model: `rules + ${MODELS.vision}` };
+      await alertOwner(job, [...issues, ...look.issues]);
       job.status = 'delivered';
     } catch (e: any) {
       job.status = 'failed';
