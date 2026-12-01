@@ -7,7 +7,7 @@ order: 4
 
 ## Do I need crypto?
 
-You need a wallet with USDC on Arc: every job has a fixed price, from 4 USDC (about ₦5,950 by bank transfer or card), paid into escrow, and you only pay if you accept the work.
+You need a wallet with USDC on Arc: every job is 3 USDC (about ₦4,450 by bank transfer or card), paid into escrow, and you only pay if you accept the work.
 
 ## Can I pay in naira?
 

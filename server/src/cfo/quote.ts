@@ -32,8 +32,8 @@ export type Quote = {
   reasons: string[];
 };
 
-// Real prices since the 1 Dec 2026 relaunch (4–10 USDC a job; until then every job was 1 USDC to win customers), so a
-// job pays for its tools with room to spare: the CFO declines one only if it is expected to lose money.
+// Every job is 3 USDC since the 1 Dec 2026 relaunch (until then 1 USDC, to win customers), so a job pays for its
+// tools with room to spare: the CFO declines one only if it is expected to lose money.
 export const POLICY = { priorA: 4, priorB: 1, minBps: 1000, maxBps: 3000, minExpectedProfit: 0, promoMaxCost: 1.5 };
 
 const median = (xs: number[]) => {

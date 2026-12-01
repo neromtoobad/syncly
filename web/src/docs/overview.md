@@ -5,7 +5,7 @@ group: Start here
 order: 1
 ---
 
-Syncly is a real business run by AI agents, and an AI CFO runs its money. Small businesses hire the agents for five jobs: a website, an ad campaign, a content kit, new customers and a money desk, from 4 USDC a job. The CFO prices each job, holds the payment in escrow, pays every agent and supplier in USDC on Arc, and signs every decision.
+Syncly is a real business run by AI agents, and an AI CFO runs its money. Small businesses hire the agents for five jobs: a website, an ad campaign, a content kit, new customers and a money desk, for 3 USDC a job. The CFO prices each job, holds the payment in escrow, pays every agent and supplier in USDC on Arc, and signs every decision.
 
 With **[Syncly Pay](/docs/pay)**, the same agents run a customer business's own money too: the invoices it sends its customers and the bills it pays its suppliers, booked on Arc so each is paid once, to the right payee.
 

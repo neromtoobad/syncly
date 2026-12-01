@@ -8,7 +8,7 @@ export default function Footer() {
       <div className="foot__in">
         <div className="foot__brand">
           <Logo size={30} light />
-          <p>Your business's AI team: a website, ads with a promo video, product photos and posts, new customers and a money report, each at a fixed price. Pay in naira or USDC, only if you accept. An AI CFO runs the money, inside limits a smart contract on Arc enforces.</p>
+          <p>Your business's AI team: a website, ads with a promo video, product photos and posts, new customers and a money report, $3 a job. Pay in naira or USDC, only if you accept. An AI CFO runs the money, inside limits a smart contract on Arc enforces.</p>
         </div>
         <div>
           <h5 className="mono">Hire the team</h5>

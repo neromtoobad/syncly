@@ -52,7 +52,7 @@ export const SERVICES: Record<string, Runnable> = {
 /** The menu: what a business would otherwise pay an agency or a freelancer for, plus research it can order in a sentence. */
 export const CATALOG = [
   {
-    id: 'money-desk', name: 'Money Desk', dept: 'Money', live: true, priceUsd: 4, listedCostUsd: 0.6, etaMin: 6,
+    id: 'money-desk', name: 'Money Desk', dept: 'Money', live: true, priceUsd: 3, listedCostUsd: 0.6, etaMin: 6,
     tagline: 'Upload your bank statement: where your money goes, what to do this month, and where the things you buy every month are cheaper.',
     youGet: ['Your statement read line by line and reconciled to its own balances, to the naira', 'Money in and out by month, where it goes, who pays you most, who you pay most, and the bank charges you can cut', '5 things to do this month, every figure traced to your statement', 'The 3 things you buy again and again, priced against the market, delivered, with the saving a month', 'A RED / AMBER / GREEN check on a seller you are about to pay', 'A 2-page PDF to keep or show a lender, and a spreadsheet of every transaction'],
     team: ['analyst', 'scout', 'reader', 'investigator', 'auditor', 'writer', 'producer', 'messenger'],
@@ -67,14 +67,14 @@ export const CATALOG = [
   },
   {
     // The free first website ran during launch week; it's off now, and FREE_FIRST_WEBSITE=1 turns it back on.
-    id: 'website', name: 'Business Website', dept: 'Marketing', live: true, freeFirst: process.env.FREE_FIRST_WEBSITE === '1', priceUsd: 10, listedCostUsd: 0.7, etaMin: 2,
+    id: 'website', name: 'Business Website', dept: 'Marketing', live: true, freeFirst: process.env.FREE_FIRST_WEBSITE === '1', priceUsd: 3, listedCostUsd: 0.7, etaMin: 2,
     tagline: 'A professional website for your business, built from your Google listing and Instagram, live today.',
     youGet: ['A site in one of 7 designed themes, in a colour taken from your own photos, live at a link today', 'Your menu or prices, real Google reviews and your best photos (flyers are left out)', 'WhatsApp on every screen, live "open now" hours, map and directions', 'Every price and phone number checked against your sources; reviewed on a phone and a laptop', 'Search-ready, and the files to host anywhere with your own domain'],
     team: ['researcher', 'scout', 'reader', 'analyst', 'illustrator', 'auditor', 'messenger'],
     example: 'A website for Tolu’s Small Chops in Surulere, Lagos. WhatsApp 0803 555 0142, Instagram @tolussmallchops',
   },
   {
-    id: 'content-kit', name: 'Content Kit', dept: 'Marketing', live: true, priceUsd: 6, listedCostUsd: 0.75, etaMin: 5,
+    id: 'content-kit', name: 'Content Kit', dept: 'Marketing', live: true, priceUsd: 3, listedCostUsd: 0.75, etaMin: 5,
     tagline: 'Product photos, a flyer and a week of designed posts with captions, all from 1–3 phone photos of what you sell.',
     youGet: ['5 product shots from your own photos: 2 on pure white for Jumia and Jiji, 3 in real-life settings for Instagram, WhatsApp and TikTok', 'A flyer or price list for WhatsApp Status, an Instagram post and A4 print, with a QR code to your WhatsApp', '4 designed posts, each in feed and story size, set on your own product photos with your logo and how to order', '7 days of captions for Instagram, WhatsApp Status and TikTok/Facebook', 'Prices and claims only from your order form or your own Instagram captions, each one shown with where it came from', 'Every shot checked beside your photo and every design checked for cut-off or overlapping text before delivery'],
     team: ['reader', 'analyst', 'illustrator', 'writer', 'auditor', 'messenger'],
@@ -88,7 +88,7 @@ export const CATALOG = [
     example: 'Content for Tolu’s Small Chops in Lagos, Instagram @tolussmallchops',
   },
   {
-    id: 'ad-campaign', name: 'Ad Campaign', dept: 'Marketing', live: true, priceUsd: 8, listedCostUsd: 0.6, etaMin: 9,
+    id: 'ad-campaign', name: 'Ad Campaign', dept: 'Marketing', live: true, priceUsd: 3, listedCostUsd: 0.6, etaMin: 9,
     tagline: 'Ads ready to run on Instagram, Facebook and TikTok: 3 designed ads, a promo video in every shape, the copy and a 7-day budget plan.',
     youGet: ['3 ads, each on a different reason to buy, in feed and Story sizes, set on your own product photos with your logo, price and how to order', 'A 12–24 s promo video of your products in vertical, square and landscape, cut on the beat to licensed music', 'Primary text, headlines and TikTok captions for every ad, ready to paste', 'Who to target, your budget split into a 7-day test, when to stop or scale, and step-by-step setup', 'Already boosting? Send a screenshot and we tell you what to change', 'Every price and claim checked against your order, and every ad and video scene checked for cut-off text and the wrong photo before delivery'],
     team: ['researcher', 'scout', 'analyst', 'writer', 'illustrator', 'producer', 'auditor', 'messenger'],
@@ -123,7 +123,7 @@ export const CATALOG = [
     example: 'Product photos of Adunni Naturals’ 250 g whipped shea body butter jar for Instagram, WhatsApp and Jumia, clean look',
   },
   {
-    id: 'get-customers', name: 'Get Customers', dept: 'Sales & Research', live: true, priceUsd: 5, listedCostUsd: 0.6, etaMin: 6,
+    id: 'get-customers', name: 'Get Customers', dept: 'Sales & Research', live: true, priceUsd: 3, listedCostUsd: 0.6, etaMin: 6,
     tagline: 'Who to message this week, with the message written, and whether customers who search can find you.',
     youGet: ['Up to 40 businesses likely to buy from you (or to send you customers), best fits first, each with a first message written from its real details and a one-tap WhatsApp link', 'People asking for what you sell right now, with links', 'Where you show on Google Maps from 5 spots around your shop, and who shows above you; not on Google yet? A 20-minute setup with your details filled in', 'Your Google profile checked line by line, with a new description and review replies to paste', 'What ChatGPT tells customers about you, every wrong fact quoted', 'This week’s 3 actions on one phone screen, and a tracker for every reply'],
     team: ['researcher', 'scout', 'reader', 'investigator', 'analyst', 'writer', 'auditor', 'messenger'],

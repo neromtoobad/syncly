@@ -4,8 +4,8 @@ import type React from 'react';
 export const NGN_PER_USD = 1483; // ≈ the live naira checkout price per USDC (Bachs rate 1,432 + 3.5%), Dec 2026; shown as an approximation only
 /** A price in naira the way the checkout rounds it (up to the next ₦50). */
 export const nairaPrice = (usd: number) => `₦${(Math.ceil((usd * NGN_PER_USD) / 50) * 50).toLocaleString('en-NG')}`;
-/** The cheapest live job (Money Desk), for "from ₦…" copy. Keep in step with the catalogue in server/src/services/index.ts. */
-export const FROM_USD = 4;
+/** Every live job's price, for copy. Keep in step with the catalogue in server/src/services/index.ts. */
+export const JOB_USD = 3;
 
 export const usd = (x: number, d = 2) => `${x.toFixed(d)}`;
 export const ngn = (x: number) => `≈ ₦${Math.round(x * NGN_PER_USD).toLocaleString('en-NG')}`;

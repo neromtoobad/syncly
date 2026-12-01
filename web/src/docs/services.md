@@ -9,13 +9,13 @@ Syncly does five jobs a small business would otherwise pay an agency or a freela
 
 | Service | Price | Typical time | You get |
 |---|---|---|---|
-| **Business Website** | 10 USDC | ~2 min | A professional site from your Google listing, Instagram and photos, live at a link today, plus the files |
-| **Ad Campaign** | 8 USDC | ~9 min | 3 designed ads in feed and Story sizes, a 12–24 s promo video in every shape, the copy, and a 7-day plan for your budget |
-| **Content Kit** | 6 USDC | ~5 min | 5 product shots from your phone photos, a flyer or price list, 4 designed posts and 7 days of captions |
-| **Get Customers** | 5 USDC | ~6 min | Up to 40 businesses to message this week with the message written, people asking for what you sell, and how you show on Google Maps and ChatGPT |
-| **Money Desk** | 4 USDC | ~6 min | Your bank statement read to the naira: where the money goes, 5 things to do this month, and where the things you buy every month are cheaper. Private |
+| **Business Website** | 3 USDC | ~2 min | A professional site from your Google listing, Instagram and photos, live at a link today, plus the files |
+| **Ad Campaign** | 3 USDC | ~9 min | 3 designed ads in feed and Story sizes, a 12–24 s promo video in every shape, the copy, and a 7-day plan for your budget |
+| **Content Kit** | 3 USDC | ~5 min | 5 product shots from your phone photos, a flyer or price list, 4 designed posts and 7 days of captions |
+| **Get Customers** | 3 USDC | ~6 min | Up to 40 businesses to message this week with the message written, people asking for what you sell, and how you show on Google Maps and ChatGPT |
+| **Money Desk** | 3 USDC | ~6 min | Your bank statement read to the naira: where the money goes, 5 things to do this month, and where the things you buy every month are cheaper. Private |
 
-The price is fixed before anything starts, and the naira price is shown at checkout (about ₦1,480 per USDC in December 2026, so from about ₦5,950 for a Money Desk to about ₦14,850 for a website). You pay into an escrow on Arc. The money only leaves when you accept the work; reject it and you get it back, plus a bond. See [Escrow payments](/docs/escrow).
+Every job is 3 USDC, about ₦4,450 if you pay in naira (the exact naira price is shown at checkout). The price is fixed before anything starts. You pay into an escrow on Arc. The money only leaves when you accept the work; reject it and you get it back, plus a bond. See [Escrow payments](/docs/escrow).
 
 ## Marketing
 

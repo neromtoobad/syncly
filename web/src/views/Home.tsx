@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Office from '@/office/Office.tsx';
-import { useApi, timeAgo, ROLE_NAME, ROLES, DEPT_TINT, Avatar, FROM_USD, nairaPrice, type Service, type AgentStats } from '@/lib.tsx';
+import { useApi, timeAgo, ROLE_NAME, ROLES, DEPT_TINT, Avatar, JOB_USD, nairaPrice, type Service, type AgentStats } from '@/lib.tsx';
 import { clamp, Rv, SplitLines, useFrame, useInView, useStickyProgress } from '@/components/scroll.tsx';
 import { DecideArt, EscrowArt, MarkBlock, QuoteArt, ReceiptArt, VaultArt } from './home/art.tsx';
 import { PayYourWay, Questions, RealWork, WhatWeDo } from './home/sections.tsx';
@@ -35,7 +35,7 @@ function Hero({ stats }: { stats: Stats | null }) {
         <div className="hx__shade" />
         <div className="hx__copy">
           <span className="hx__tag"><span className="dot" />{stats?.mode === 'demo' ? 'Demo mode · nothing real moves' : 'Live on Arc mainnet'}</span>
-          <SplitLines as="h1" text={"Your business's AI\u00a0team. Pay only if you\u00a0accept."} />
+          <SplitLines as="h1" text={"Your business's AI\u00a0team. Every\u00a0job\u00a0$3."} />
           <Rv as="p" delay={0.35}>
             <span className="hx__long">A website, ads with a promo video, product photos and a week of posts, new customers, and a report on where your money goes. Order in a minute, watch a team of AI agents do it, and pay in naira or USDC only if you accept the work. An AI CFO runs the money: your payment waits in escrow on Arc until you say yes.</span>
             <span className="hx__short">Websites, ads, posts, new customers and a money report, done by AI agents. Pay in naira or USDC, only if you accept the work.</span>
@@ -48,7 +48,7 @@ function Hero({ stats }: { stats: Stats | null }) {
             {HERO_MENU.map(([id, label]) => <Link key={id} href={`/hire/${id}`}>{label}</Link>)}
           </Rv>
         </div>
-        <div className="hx__foot mono"><span>5 services · from {nairaPrice(FROM_USD)} · pay in naira or USDC</span><span>Scroll ↓</span></div>
+        <div className="hx__foot mono"><span>5 services · {nairaPrice(JOB_USD)} a job · pay in naira or USDC</span><span>Scroll ↓</span></div>
       </div>
     </section>
   );
@@ -159,7 +159,7 @@ function Cfo({ cfo }: { cfo: Cfo | null }) {
 
 const HOW = [
   { n: '01', h: 'Tell us what you need.', s: 'A short form. You see the price first.', p: <>Pick a job and answer a few questions about your business. The AI CFO prices it before anything starts, and <b>puts up a bond you receive if you reject the work</b>.</>, Art: QuoteArt },
-  { n: '02', h: 'Pay the price, in naira or USDC.', s: 'Your money waits in escrow, not with us.', p: <>Pay the fixed price by bank transfer or card, or in USDC from your wallet. The money is held by <b>a contract on Arc</b> until you accept the work.</>, Art: EscrowArt },
+  { n: '02', h: 'Pay $3, in naira or USDC.', s: 'Your money waits in escrow, not with us.', p: <>Pay {nairaPrice(JOB_USD)} by bank transfer or card, or {JOB_USD} USDC from your wallet. The money is held by <b>a contract on Arc</b> until you accept the work.</>, Art: EscrowArt },
   { n: '03', h: 'Watch the team work.', s: 'Live, step by step, on your job page.', p: <>The agents search, read, write and design while you watch, and <b>every tool they pay for is listed</b>, linked to its payment on Arc. Most jobs take 2 to 5 minutes.</>, Art: ReceiptArt },
   { n: '04', h: 'Accept, revise, or get your money back.', s: 'You decide. Silence for 48 hours counts as yes.', p: <>Preview the work, then accept to unlock the full files, ask for <b>one free revision</b>, or reject it and <b>get your money back plus the bond</b>.</>, Art: DecideArt },
 ];
@@ -316,14 +316,14 @@ function Close() {
         <div>
           <span className="label"><span className="n">10</span>Start here</span>
           <SplitLines text="What should the team do for you?" />
-          <Rv as="p" className="lede">Pick a job and say what you need in a sentence. You see the fixed price before anything starts, and pay only if you accept.</Rv>
+          <Rv as="p" className="lede">Pick a job and say what you need in a sentence. Every job is ${JOB_USD} (about {nairaPrice(JOB_USD)}), and you pay only if you accept.</Rv>
           <Rv delay={0.15}>
             <form className="cl__ask" onSubmit={go}>
               <input type="text" value={brief} onChange={(e) => setBrief(e.target.value)} placeholder={ASK.find((a) => a[0] === svc)![2]} aria-label="What do you need done?" />
               <button type="submit" className="pill green">Get my price <Arrow /></button>
             </form>
             <div className="cl__chips">{ASK.map(([id, label]) => <button type="button" key={id} className={`chip click dark${svc === id ? ' on' : ''}`} onClick={() => setSvc(id)}>{label}</button>)}</div>
-            <p className="mono cl__fine">from {nairaPrice(FROM_USD)} a job · pay in naira or USDC · only if you accept · refund + bond if you reject</p>
+            <p className="mono cl__fine">${JOB_USD} a job · pay in naira or USDC · only if you accept · refund + bond if you reject</p>
           </Rv>
         </div>
         <div className={`cl__art${seen ? ' in' : ''}`} ref={ref}><MarkBlock /></div>
