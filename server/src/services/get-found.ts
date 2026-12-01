@@ -29,37 +29,37 @@ import {
 } from './ai-answer-audit.ts';
 import * as fx from './get-found.fixtures.ts';
 
-type Pt = { row: number; col: number; label: string; lat?: number; lng?: number };
-type Listing = { key: string; title: string; cid?: string; position: number; rating?: number; reviews?: number; category?: string; types: string[]; website?: string; hours: boolean };
-type Cell = { pt: Pt; rank?: number; of: number; all: Listing[]; above: Listing[]; error?: string };
-type Search = { q: string; cells: Cell[] };
-type Rival = { key: string; title: string; above: number; seen: number; sum: number; best: number; last: Listing; named?: string };
-type Review = { id: string; key: string; rating: number; when: string; iso?: string; text: string; who: string; replied: boolean };
-type Draft = { review: Review; reply: string; rewritten?: boolean; dropped?: string };
-type Gap = { item: string; shows: string; ok?: boolean; fix?: string; rank?: number; long?: string };
+export type Pt = { row: number; col: number; label: string; lat?: number; lng?: number };
+export type Listing = { key: string; title: string; cid?: string; position: number; rating?: number; reviews?: number; category?: string; types: string[]; website?: string; hours: boolean; address?: string; lat?: number; lng?: number; phone?: string };
+export type Cell = { pt: Pt; rank?: number; of: number; all: Listing[]; above: Listing[]; error?: string };
+export type Search = { q: string; cells: Cell[] };
+export type Rival = { key: string; title: string; above: number; seen: number; sum: number; best: number; last: Listing; named?: string };
+export type Review = { id: string; key: string; rating: number; when: string; iso?: string; text: string; who: string; replied: boolean };
+export type Draft = { review: Review; reply: string; rewritten?: boolean; dropped?: string };
+export type Gap = { item: string; shows: string; ok?: boolean; fix?: string; rank?: number; long?: string };
 
 // The AI part asks 5 questions (3 by name, 2 for a recommendation) instead of the audit's 6: the Maps grid
 // now shows who gets recommended from Google's side. The owner's own question is still asked.
 const KINDS: Kind[] = ['status', 'price', 'best', 'service']; // "status" asks the hours too
-const STEP_KM = 1.5;
+export const STEP_KM = 1.5;
 const ZOOM = 15;
 const LABEL = [['north-west', 'north', 'north-east'], ['west', 'middle', 'east'], ['south-west', 'south', 'south-east']];
-const MAX_DESC = 750; // Google's limit for a Business Profile description
+export const MAX_DESC = 750; // Google's limit for a Business Profile description
 // Where each AI fix lands in the merged list; null = Get Found's own Maps/profile rules cover it
-const AI_RANK: Record<string, number | null> = { listing: null, claim: null, status: 1, hours: 3, conflict: 3, contact: 4, reviews: 6, prices: 7, website: 8.5, basics: 9, sources: 9 };
+export const AI_RANK: Record<string, number | null> = { listing: null, claim: null, status: 1, hours: 3, conflict: 3, contact: 4, reviews: 6, prices: 7, website: 8.5, basics: 9, sources: 9 };
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() && Number.isFinite(Number(v)) ? Number(v) : undefined);
-const fmt = (n?: number) => (n === undefined ? '—' : n.toLocaleString('en-US'));
-const stars = (n?: number) => (n === undefined ? '—' : n.toFixed(1));
+export const fmt = (n?: number) => (n === undefined ? '—' : n.toLocaleString('en-US'));
+export const stars = (n?: number) => (n === undefined ? '—' : n.toFixed(1));
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const squash = (s: string) => plain(s).replace(/[^a-z0-9]/g, '');
-const first = (name: string) => name.trim().split(/\s+/)[0] || 'there';
-const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
-const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+export const first = (name: string) => name.trim().split(/\s+/)[0] || 'there';
+export const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
+export const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const human = (a: string) => a.replace(/^(has|serves|offers|is|pay|accepts)_/, '').replace(/_/g, ' ');
 const flat = (o: any): string[] => (o && typeof o === 'object' ? Object.values(o).flatMap((v) => (Array.isArray(v) ? v.map(String) : [])) : []);
 /** Numbers in `text` that do not appear in `sources` (commas ignored): the "no invented numbers" check. */
-const strayNumbers = (text: string, sources: string) => {
+export const strayNumbers = (text: string, sources: string) => {
   const src = sources.replace(/,/g, '');
   return uniq((text.match(/\d[\d,.:]*\d|\d/g) ?? []).map((n) => n.replace(/[.,:]+$/, '')).filter((n) => !sources.includes(n) && !src.includes(n.replace(/,/g, ''))));
 };
@@ -71,7 +71,7 @@ const FOOD = /restaurant|food|cafe|café|bakery|kitchen|bar\b|grill|eatery|cater
 // ---------- 1. what we know before paying: the Maps link and the searches
 
 /** A Google Maps link → its cid, pin and place name. Short share links are followed once (a free request). */
-async function mapsHints(link?: string): Promise<MapsHints> {
+export async function mapsHints(link?: string): Promise<MapsHints> {
   if (!link) return {};
   let url = link;
   if (/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl)\//i.test(url) && !DRY) {
@@ -91,11 +91,19 @@ async function mapsHints(link?: string): Promise<MapsHints> {
   return h;
 }
 
+/** How customers hear about a business, not what they type: "word of mouth" once became a literal Maps search. */
+const NOT_A_SEARCH = /^(word of mouth|mouth|referrals?|recommendations?|friends?( and family)?|family|instagram|facebook|whatsapp|tiktok|twitter|x|social media|online|internet|google|google maps|search|flyers?|walk[- ]?ins?|n\/?a|none|nothing|not sure|everything|anything|all|customers?|people)$/i;
+const notASearch = (q: string) => NOT_A_SEARCH.test(q.trim()) || /\b(word of mouth|referral|through friends|by recommendation)\b/i.test(q);
+
 /** At most 2 searches: what the owner says customers type, else "<category> in <area>" and "<service> near me". */
-function searchesFor(spec: Spec, d?: BusinessDetails, parsed?: unknown): string[] {
-  const split = (s: string) => s.split(/[,;\n]|\s+\/\s+|\s+or\s+/i).map((x) => x.replace(/["“”‘’]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80)).filter((x) => x.length >= 3);
+export function searchesFor(spec: Spec, d?: BusinessDetails, parsed?: unknown, job?: Job): string[] {
+  const split = (s: string) => s.split(/[,;\n]|\s+\/\s+|\s+or\s+/i).map((x) => x.replace(/["“”‘’]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80)).filter((x) => x.length >= 3).filter((x) => {
+    if (!notASearch(x)) return true;
+    job?.log('analyst', 'skip', `"${x}" is how customers hear about you, not a search: using your category and area instead`);
+    return false;
+  });
   const own = d?.searches ? split(d.searches) : Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string').flatMap(split) : [];
-  const derived = [`${spec.category} in ${spec.area || spec.city}`, `${plain(spec.service) === plain(spec.category) ? spec.categoryPlural : spec.service} near me`];
+  const derived = [`${spec.category} in ${place(spec)}`, `${plain(spec.service) === plain(spec.category) ? spec.categoryPlural : spec.service} near me`];
   const out: string[] = [];
   for (const q of [...own, ...derived]) if (!out.some((x) => plain(x) === plain(q))) out.push(q);
   return out.slice(0, 2);
@@ -103,10 +111,26 @@ function searchesFor(spec: Spec, d?: BusinessDetails, parsed?: unknown): string[
 
 // ---------- 2. the Maps grid
 
-function gridPoints(lat: number, lng: number): Pt[] {
+function gridPoints(lat: number, lng: number, spots: 9 | 5 = 9): Pt[] {
   const dLat = STEP_KM / 110.574, dLng = STEP_KM / (111.32 * Math.cos((lat * Math.PI) / 180));
-  return LABEL.flatMap((r, row) => r.map((label, col) => ({ row, col, label, lat: lat + (1 - row) * dLat, lng: lng + (col - 1) * dLng })));
+  const all = LABEL.flatMap((r, row) => r.map((label, col) => ({ row, col, label, lat: lat + (1 - row) * dLat, lng: lng + (col - 1) * dLng })));
+  return spots === 9 ? all : all.filter((p) => p.row === 1 || p.col === 1);
 }
+
+/** Kilometres between two points (haversine). */
+export function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const r = Math.PI / 180, x = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(x));
+}
+const median = (xs: number[]) => { const v = [...xs].sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; };
+/** Where a set of results is, when we have no pin: the middle of the ones whose address names the town. A US "Gallatin
+ *  Event Rental" once showed as a Minna rival; anything far from here is dropped. */
+export function townCentre(xs: { address?: string; lat?: number; lng?: number }[], spec: Spec): { lat: number; lng: number } | undefined {
+  const names = [spec.city, spec.area].filter(Boolean).map((w) => plain(w));
+  const local = xs.filter((x) => x.lat !== undefined && x.lng !== undefined && names.some((n) => plain(x.address ?? '').includes(n)));
+  return local.length ? { lat: median(local.map((x) => x.lat!)), lng: median(local.map((x) => x.lng!)) } : undefined;
+}
+const FAR_KM = 30;
 
 async function searchAt(job: Job, spec: Spec, q: string, pt: Pt, si: number, pi: number): Promise<Listing[]> {
   const ll = pt.lat !== undefined && pt.lng !== undefined ? `@${pt.lat.toFixed(6)},${pt.lng.toFixed(6)},${ZOOM}z` : undefined;
@@ -119,26 +143,34 @@ async function searchAt(job: Job, spec: Spec, q: string, pt: Pt, si: number, pi:
       key: p.cid ? `cid:${p.cid}` : `name:${squash(p.title)}`, title: String(p.title), cid: p.cid ? String(p.cid) : undefined, position: i + 1,
       rating: num(p.rating), reviews: num(p.ratingCount), category: p.type ?? p.category, types: Array.isArray(p.types) ? p.types.map(String) : [],
       website: p.website || undefined, hours: typeof oh === 'string' ? !!oh.trim() : !!oh && typeof oh === 'object' && Object.keys(oh).length > 0,
+      address: p.address || undefined, lat: num(p.latitude), lng: num(p.longitude), phone: p.phoneNumber || undefined,
     };
   });
 }
 
 /** Every search from every spot. Two failures before any success means the seller is down: stop paying. */
-async function runGrid(job: Job, spec: Spec, searches: string[], center: { lat: number; lng: number } | undefined, isUs: (l: Listing) => boolean): Promise<Search[]> {
-  const pts = center ? gridPoints(center.lat, center.lng) : [{ row: 0, col: 0, label: spec.area || spec.city }];
+export async function runGrid(job: Job, spec: Spec, searches: string[], center: { lat: number; lng: number } | undefined, isUs: (l: Listing) => boolean, spots: 9 | 5 = 9): Promise<Search[]> {
+  const pts = center ? gridPoints(center.lat, center.lng, spots) : [{ row: 1, col: 1, label: spec.area || spec.city }];
+  let ref = center;
   const out: Search[] = [];
   let ok = 0, fails = 0, down = '';
   for (const [si, q0] of searches.entries()) {
     // with no pin, "near me" would mean near Serper's servers: search the area by name instead
     // every search names the area when there's no pin (a bare "bead accessories" would search all of Nigeria)
-    const where = spec.area || spec.city, named = [spec.area, spec.city].some((w) => w && q0.toLowerCase().includes(w.toLowerCase()));
+    const where = place(spec), named = [spec.area, spec.city].some((w) => w && q0.toLowerCase().includes(w.toLowerCase()));
     const q = center ? q0 : /\bnear me\b/i.test(q0) ? q0.replace(/\bnear me\b/i, `in ${where}`) : named || !where ? q0 : `${q0} in ${where}`;
     job.log('scout', 'grid', center ? `"${q}" from ${pts.length} spots ${STEP_KM} km apart around the listing` : `"${q}" once for the area (no map pin for the business)`);
     const cells: Cell[] = [];
     for (const [pi, pt] of pts.entries()) {
       if (down) { cells.push({ pt, of: 0, all: [], above: [], error: `not searched: ${down}` }); continue; }
       try {
-        const all = await searchAt(job, spec, q, pt, si, pi);
+        const raw = await searchAt(job, spec, q, pt, si, pi);
+        ref ??= townCentre(raw, spec);
+        // a result far from the business (or, with no pin, far from the town) is not a competitor here
+        const all = raw.filter((l) => isUs(l) || !ref || l.lat === undefined || l.lng === undefined || km(ref, { lat: l.lat, lng: l.lng }) <= FAR_KM)
+          .filter((l) => isUs(l) || ref || !l.address || !spec.country || plain(l.address).includes(plain(spec.country)) || [spec.city, spec.area].some((w) => w && plain(l.address!).includes(plain(w))));
+        if (all.length < raw.length) job.log('analyst', 'skip', `${raw.length - all.length} result${raw.length - all.length === 1 ? '' : 's'} for "${q}" from the ${pt.label} dropped: more than ${FAR_KM} km away or in another country`);
+        all.forEach((l, i) => (l.position = i + 1));
         const k = all.findIndex(isUs);
         cells.push({ pt, rank: k >= 0 ? k + 1 : undefined, of: all.length, all, above: (k >= 0 ? all.slice(0, k) : all).filter((l) => !isUs(l)) });
         ok++;
@@ -155,7 +187,7 @@ async function runGrid(job: Job, spec: Spec, searches: string[], center: { lat: 
 }
 
 /** Everyone who showed up, with how often they were above the business. */
-function rivalsOf(grid: Search[], isUs: (l: Listing) => boolean): Rival[] {
+export function rivalsOf(grid: Search[], isUs: (l: Listing) => boolean): Rival[] {
   const m = new Map<string, Rival>();
   for (const s of grid) for (const c of s.cells) {
     for (const l of c.all) {
@@ -169,12 +201,12 @@ function rivalsOf(grid: Search[], isUs: (l: Listing) => boolean): Rival[] {
   return [...m.values()].sort((a, b) => b.above - a.above || a.sum / a.seen - b.sum / b.seen);
 }
 
-const searched = (s: Search) => s.cells.filter((c) => !c.error);
-const stats = (s: Search) => {
+export const searched = (s: Search) => s.cells.filter((c) => !c.error);
+export const stats = (s: Search) => {
   const ok = searched(s), found = ok.filter((c) => c.rank);
   return { n: ok.length, found: found.length, top3: found.filter((c) => c.rank! <= 3).length, top10: found.filter((c) => c.rank! <= 10).length, best: found.length ? Math.min(...found.map((c) => c.rank!)) : undefined, missing: ok.length - found.length };
 };
-const cellText = (c: Cell) => (c.error ? '?' : c.rank ? String(c.rank) : `>${c.of}`);
+export const cellText = (c: Cell) => (c.error ? '?' : c.rank ? String(c.rank) : `>${c.of}`);
 
 // The picture: one 3×3 panel per search, ranks coloured by band (light theme, rendered on our server)
 function band(c: Cell): [string, string] {
@@ -182,13 +214,18 @@ function band(c: Cell): [string, string] {
   if (!c.rank) return ['#C9443A', '#FFFFFF'];
   return c.rank <= 3 ? ['#2E9E5B', '#FFFFFF'] : c.rank <= 10 ? ['#F2B33D', '#3A2A00'] : ['#E2702E', '#FFFFFF'];
 }
-function gridHtml(spec: Spec, grid: Search[]): { html: string; w: number; h: number } {
-  const panels = grid.filter((s) => s.cells.length === 9);
+export function gridHtml(spec: Spec, grid: Search[]): { html: string; w: number; h: number } {
+  const panels = grid.filter((s) => s.cells.length > 1);
+  const spots = panels[0]?.cells.length ?? 9;
   const w = 96 + panels.length * 480 + (panels.length - 1) * 40, h = 760;
   const short = ['NW', 'N', 'NE', 'W', '', 'E', 'SW', 'S', 'SE'];
   const panel = (s: Search) => {
     const st = stats(s);
-    return `<section><h2>“${esc(s.q)}”</h2><p class="st">Top 3 at <b>${st.top3} of ${st.n}</b> spots · in the results at ${st.found} of ${st.n}</p><div class="g">${s.cells.map((c, i) => {
+    // cells sit by their place on the map; a 5-spot search leaves the corners empty
+    const at = (i: number) => s.cells.find((c) => c.pt.row * 3 + c.pt.col === i);
+    return `<section><h2>“${esc(s.q)}”</h2><p class="st">Top 3 at <b>${st.top3} of ${st.n}</b> spots · in the results at ${st.found} of ${st.n}</p><div class="g">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => {
+      const c = at(i);
+      if (!c) return '<div class="c e"></div>';
       const [bg, fg] = band(c);
       return `<div class="c" style="background:${bg};color:${fg}"><i>${short[i]}</i><b>${esc(cellText(c))}</b>${i === 4 ? '<u>your listing</u>' : ''}</div>`;
     }).join('')}</div></section>`;
@@ -201,15 +238,15 @@ section{width:480px;background:#fff;border-radius:22px;padding:22px 6px 6px;box-
 h2{font-size:21px;font-weight:600;padding:0 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st{font-size:15px;color:#5E636B;padding:6px 16px 16px}
 .g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 10px 10px}.c{position:relative;height:132px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .c b{font-size:50px;font-weight:700;letter-spacing:-.03em;line-height:1}.c i{position:absolute;top:9px;left:12px;font-style:normal;font-size:12px;font-weight:600;opacity:.75}.c u{text-decoration:none;font-size:13px;font-weight:600;margin-top:6px;opacity:.9}
-.k{display:flex;gap:22px;margin-top:28px;font-size:15px;color:#3F444B;align-items:center;flex-wrap:wrap}.k span{display:inline-flex;align-items:center;gap:8px}.k s{display:inline-block;width:16px;height:16px;border-radius:5px}
-</style></head><body><h1>${esc(spec.name)} on Google Maps</h1><p class="sub">Your position when a customer searches from 9 spots ${STEP_KM} km apart around your listing · ${today()}</p>
+.c.e{background:#F1EFE9}.k{display:flex;gap:22px;margin-top:28px;font-size:15px;color:#3F444B;align-items:center;flex-wrap:wrap}.k span{display:inline-flex;align-items:center;gap:8px}.k s{display:inline-block;width:16px;height:16px;border-radius:5px}
+</style></head><body><h1>${esc(spec.name)} on Google Maps</h1><p class="sub">Your position when a customer searches from ${spots} spots ${STEP_KM} km apart around your listing · ${today()}</p>
 <div class="row">${panels.map(panel).join('')}</div><div class="k">${key.map(([c, t]) => `<span><s style="background:${c}"></s>${t}</span>`).join('')}</div></body></html>`;
   return { html, w, h };
 }
 
 // ---------- 3. reviews and the texts to paste
 
-async function readReviews(job: Job, spec: Spec, cid: string): Promise<Review[]> {
+export async function readReviews(job: Job, spec: Spec, cid: string): Promise<Review[]> {
   const out = new Map<string, Review>();
   for (const sortBy of ['newest', 'lowestRating']) {
     try {
@@ -230,7 +267,7 @@ async function readReviews(job: Job, spec: Spec, cid: string): Promise<Review[]>
 }
 
 /** Up to 5 to answer: recent complaints first (at most 4), then recent praise, then older complaints. */
-function pickReviews(all: Review[]): Review[] {
+export function pickReviews(all: Review[]): Review[] {
   const now = Date.now();
   const old = (r: Review) => (r.iso && Date.parse(r.iso) ? (now - Date.parse(r.iso)) / 864e5 > 365 : /year/i.test(r.when));
   const open = all.filter((r) => !r.replied && r.text.length >= 15).sort((a, b) => (Date.parse(b.iso ?? '') || 0) - (Date.parse(a.iso ?? '') || 0));
@@ -238,7 +275,7 @@ function pickReviews(all: Review[]): Review[] {
   return [...neg, ...open.filter((r) => r.rating >= 4), ...open.filter((r) => r.rating <= 3 && !neg.includes(r))].slice(0, 5);
 }
 
-function descriptionIssues(t: string, sources: string): string[] {
+export function descriptionIssues(t: string, sources: string): string[] {
   const out: string[] = [];
   if (t.length > MAX_DESC) out.push(`${t.length} characters; Google allows ${MAX_DESC}`);
   if (t.length < 150) out.push('too short to be useful');
@@ -252,7 +289,7 @@ function descriptionIssues(t: string, sources: string): string[] {
   return out;
 }
 
-function replyIssues(t: string, rv: Review, sources: string): string[] {
+export function replyIssues(t: string, rv: Review, sources: string): string[] {
   const out: string[] = [];
   if (t.length < 20) out.push('too short');
   if (t.length > 700) out.push(`${t.length} characters; keep it under 700`);
@@ -281,9 +318,9 @@ function plainDescription(spec: Spec, truth: Truth, d: BusinessDetails | undefin
   return out.join(' ');
 }
 
-type Paste = { desc: string; descFrom: 'writer' | 'rewrite' | 'record'; picked: number; drafts: Draft[]; audited: boolean; notes: string[] };
+export type Paste = { desc: string; descFrom: 'writer' | 'rewrite' | 'record'; picked: number; drafts: Draft[]; audited: boolean; notes: string[] };
 
-async function pasteReady(job: Job, spec: Spec, truth: Truth, d: BusinessDetails | undefined, where: string, sources: string, picked: Review[]): Promise<Paste> {
+export async function pasteReady(job: Job, spec: Spec, truth: Truth, d: BusinessDetails | undefined, where: string, sources: string, picked: Review[]): Promise<Paste> {
   const contact = d?.whatsapp ?? d?.phone ?? truth.phones[0];
   const notes: string[] = [];
 
@@ -377,7 +414,7 @@ async function pasteReady(job: Job, spec: Spec, truth: Truth, d: BusinessDetails
 
 // ---------- 4. profile gaps (rules, no model)
 
-function profileGaps(spec: Spec, truth: Truth, d: BusinessDetails | undefined, top: Rival[], reviews: Review[], drafted: number, desc: string, aiFix: Set<string>, aiRivals: AuditResult['rivals']): Gap[] {
+export function profileGaps(spec: Spec, truth: Truth, d: BusinessDetails | undefined, top: Rival[], reviews: Review[], drafted: number, desc: string, aiFix: Set<string>, aiRivals: AuditResult['rivals']): Gap[] {
   const g = truth.profile;
   const G: Gap[] = [];
   const row = (x: Gap) => G.push(x);
@@ -495,6 +532,22 @@ function profileGaps(spec: Spec, truth: Truth, d: BusinessDetails | undefined, t
   return G;
 }
 
+/** No listing yet (most Instagram-only sellers): the 20 minutes to get on Google, with their own details filled in. */
+export function getOnGoogle(spec: Spec, d?: BusinessDetails): string[] {
+  const contact = d?.whatsapp ?? d?.phone;
+  const site = d?.website ?? (d?.instagram ? `instagram.com/${d.instagram.replace(/^@/, '')}` : undefined);
+  const areas = [d?.area ?? spec.area, spec.city].filter(Boolean).join(', ');
+  return ['## Get on Google in 20 minutes', '', `We found no Google listing for ${spec.name}, so customers searching Google Maps can't find you and AI assistants have no record to read. Setting one up is free. Everything you need is below, filled in with your details.`, '',
+    '1. On your phone, open the **Google Maps** app, tap your picture, then **Add your business** (or go to business.google.com). Use a Gmail address you will keep.',
+    `2. **Business name:** \`${spec.name}\`. Use the name on your sign or page, exactly. Adding extra words like "best" or your area can get the profile suspended.`,
+    `3. **Category:** start typing \`${spec.category}\` and pick the closest match Google offers.`,
+    `4. **Do customers visit you?** ${d?.address ? `If they come to your shop or kitchen, choose Yes and enter \`${d.address}\`.` : 'Choose Yes only if customers come to a shop or kitchen.'} If you deliver or work from home, choose No, then add the areas you serve${areas ? `: \`${areas}\`` : ''}. Google hides a home address when you choose No.`,
+    `5. **Phone${site ? ' and website' : ''}:** ${contact ? `\`${prettyPhone(contact) ?? contact}\`` : 'the number customers call or WhatsApp'}${site ? `, and \`${site}\`` : ''}.`,
+    '6. **Verify it.** Google shows the ways it allows; usually a short video: film your street or shop sign, then where you work (your kitchen, stock or tools), then something that shows you run it, like opening up or a business document. One continuous take. Google takes a few days to approve.',
+    '7. **While you wait:** paste the description from section 5, set your real opening hours, and add your logo, a cover photo and at least 3 product photos.',
+    '8. **Once it is live:** tap **Ask for reviews**, copy the link, and send it on WhatsApp to 5 customers who were happy. The first reviews matter most.', ''];
+}
+
 // ---------- 5. the service
 
 export const getFound = {
@@ -521,7 +574,7 @@ export const getFound = {
       const truth = await gatherTruth(job, spec, hints);
       addOwnerFacts(job, truth, d);
       const record = recordText(spec, truth);
-      const searches = searchesFor(spec, d, raw.searches);
+      const searches = searchesFor(spec, d, raw.searches, job);
       const drop = [...GENERIC, ...words(spec.area), ...words(spec.city)];
       const isUs = (l: Listing) => (truth.cid && l.cid ? l.cid === truth.cid : nameScore(l.title, spec.name, drop) >= 0.6 || (!!truth.domain && hostOf(l.website) === truth.domain));
       const sources = [record, d?.offer ? `The owner describes the business as: ${d.offer}` : '', truth.topics.length ? `What its Google reviews mention most: ${truth.topics.join(', ')}` : ''].filter(Boolean).join('\n');
@@ -639,20 +692,7 @@ export const getFound = {
       L.push('## This week: your 3 fixes', '', ...(week.length ? week.map((f, i) => `${i + 1}. ${f.text} *(about ${minutes(f.text)} minutes)*`) : ['Nothing urgent: you show up well and the assistants got your facts right. Re-check in a month; both change.']), '',
         week.length ? `About ${week.reduce((t, f) => t + minutes(f.text), 0)} minutes in all. The texts you need are ready to paste in section 5; the rest of this report is the evidence behind each fix.` : '', '');
       // no listing yet (most Instagram-only sellers): the 20 minutes to get on Google, with their own details filled in
-      if (!truth.listing) {
-        const contact = d?.whatsapp ?? d?.phone;
-        const site = d?.website ?? (d?.instagram ? `instagram.com/${d.instagram.replace(/^@/, '')}` : undefined);
-        const areas = [d?.area ?? spec.area, spec.city].filter(Boolean).join(', ');
-        L.push('## Get on Google in 20 minutes', '', `We found no Google listing for ${spec.name}, so customers searching Google Maps can't find you and AI assistants have no record to read. Setting one up is free. Everything you need is below, filled in with your details.`, '',
-          '1. On your phone, open the **Google Maps** app, tap your picture, then **Add your business** (or go to business.google.com). Use a Gmail address you will keep.',
-          `2. **Business name:** \`${spec.name}\`. Use the name on your sign or page, exactly. Adding extra words like "best" or your area can get the profile suspended.`,
-          `3. **Category:** start typing \`${spec.category}\` and pick the closest match Google offers.`,
-          `4. **Do customers visit you?** ${d?.address ? `If they come to your shop or kitchen, choose Yes and enter \`${d.address}\`.` : 'Choose Yes only if customers come to a shop or kitchen.'} If you deliver or work from home, choose No, then add the areas you serve${areas ? `: \`${areas}\`` : ''}. Google hides a home address when you choose No.`,
-          `5. **Phone${site ? ' and website' : ''}:** ${contact ? `\`${prettyPhone(contact) ?? contact}\`` : 'the number customers call or WhatsApp'}${site ? `, and \`${site}\`` : ''}.`,
-          '6. **Verify it.** Google shows the ways it allows; usually a short video: film your street or shop sign, then where you work (your kitchen, stock or tools), then something that shows you run it, like opening up or a business document. One continuous take. Google takes a few days to approve.',
-          '7. **While you wait:** paste the description from section 5, set your real opening hours, and add your logo, a cover photo and at least 3 product photos.',
-          '8. **Once it is live:** tap **Ask for reviews**, copy the link, and send it on WhatsApp to 5 customers who were happy. The first reviews matter most.', '');
-      }
+      if (!truth.listing) L.push(...getOnGoogle(spec, d));
 
       L.push('## 1. Where you show on Google Maps', '');
       if (!truth.listing) L.push(`We found no Google listing for ${spec.name}, so you can't appear in these results yet. Here is what customers see instead.`, '');
@@ -755,4 +795,4 @@ export const getFound = {
   },
 };
 
-const hasPin = (t: Truth) => t.lat !== undefined && t.lng !== undefined;
+export const hasPin = (t: Truth) => t.lat !== undefined && t.lng !== undefined;

@@ -91,6 +91,7 @@ const RELEVANT: Record<string, (keyof BusinessDetails)[]> = {
   'video-ad': ['promote', 'price', 'cta', 'whatsapp', 'phone', 'instagram', 'website', 'address', 'colour', 'notes', 'logo', 'photos'],
   'ai-answer-audit': ['website', 'instagram', 'maps', 'menu', 'questions'],
   'get-found': ['website', 'instagram', 'maps', 'menu', 'questions', 'searches', 'whatsapp', 'phone', 'address', 'competitors', 'research'],
+  'get-customers': ['website', 'instagram', 'maps', 'questions', 'searches', 'whatsapp', 'phone', 'address', 'competitors', 'audience'],
   'ad-launch': ['promote', 'price', 'cta', 'whatsapp', 'phone', 'instagram', 'website', 'address', 'colour', 'notes', 'logo', 'photos', 'competitors', 'adGoal', 'adBudget', 'adPlatforms', 'audience', 'adResults'],
   'product-photos': ['product', 'uses', 'look', 'colour', 'notes', 'logo', 'photos', 'price', 'whatsapp'],
   'buy-smart': ['items', 'deliverTo', 'budget', 'condition', 'sellers', 'notes'],
@@ -130,7 +131,7 @@ export function cleanDetails(raw: any, service = 'website'): BusinessDetails {
     logo: typeof raw?.logo === 'string' && uploadExists(raw.logo) ? raw.logo : undefined, photos,
     platforms: Array.isArray(raw?.platforms) ? raw.platforms.filter((x: unknown) => (PLATFORM_CHOICES as readonly string[]).includes(x as string)) : undefined,
     goal: s(raw?.goal, 160), tone: s(raw?.tone, 120),
-    competitors: service === 'get-found'
+    competitors: service === 'get-found' || service === 'get-customers'
       // names are split on commas and lines; @handles also on spaces ("@saf.ng @beadsby_rue" is two)
       ? (Array.isArray(raw?.competitors) ? raw.competitors : typeof raw?.competitors === 'string' ? raw.competitors.split(/[,\n;]+/) : []).flatMap((x: unknown) => (/^\s*@\S+(\s+@\S+)+\s*$/.test(String(x)) ? String(x).trim().split(/\s+/) : [x])).map((x: unknown) => s(x, 80)).filter(Boolean).slice(0, 3) as string[]
       : Array.isArray(raw?.competitors) ? raw.competitors.map(handle).filter(Boolean).slice(0, 3) as string[] : typeof raw?.competitors === 'string' ? raw.competitors.split(/[\s,]+/).map(handle).filter(Boolean).slice(0, 3) as string[] : undefined,
@@ -162,7 +163,7 @@ export function cleanDetails(raw: any, service = 'website'): BusinessDetails {
   const reach = d.whatsapp || d.phone || d.email || d.website;
   if (service === 'website' && !d.whatsapp && !d.phone && !d.email) throw new Error('Add at least one way for customers to reach the business: WhatsApp, phone or email.');
   if (AD_SERVICES.includes(service) && !reach && !d.instagram) throw new Error('Add how customers should respond to the ad: WhatsApp, phone, website or Instagram.');
-  if ((service === 'ai-answer-audit' || service === 'get-found') && !d.city && !d.area) throw new Error('Add the area or city: Google and the AI assistants are searched from there.');
+  if ((service === 'ai-answer-audit' || service === 'get-found' || service === 'get-customers') && !d.city && !d.area) throw new Error(service === 'get-customers' ? 'Add the area or city: we look for customers there.' : 'Add the area or city: Google and the AI assistants are searched from there.');
   if (service === 'product-photos' && !d.photos?.length) throw new Error('Upload at least one photo of the product.');
   if (service === 'buy-smart' && !d.items) throw new Error('List what you want to buy.');
   if (service === 'buy-smart' && vagueItems(d.items!)) throw new Error('Name what you want to buy, e.g. "2 chest freezers, about 300 litres".');
@@ -191,7 +192,7 @@ export function cleanDetails(raw: any, service = 'website'): BusinessDetails {
 /** The details as a readable brief: shown on the quote and the order, and hashed into the escrow terms. */
 export function detailsBrief(d: BusinessDetails, service: string): string {
   if (service === 'money-report') return `A money report for ${d.name} (${d.offer}) from ${d.statements?.length ?? 0} statement file${d.statements?.length === 1 ? '' : 's'}.${d.notes ? `\nWhat they want to know: ${d.notes}` : ''}`;
-  const what = ({ flyers: d.flyerKind === 'pricelist' ? 'A price list for' : d.flyerKind === 'announcement' ? 'An announcement flyer for' : 'A promo flyer for', website: 'A website for', 'content-pack': 'A content pack for', 'motion-ad': 'A motion ad for', 'video-ad': 'A video ad for', 'ai-answer-audit': 'An AI answer audit for', 'get-found': 'A market and Google report for', 'ad-launch': 'An ad campaign for', 'product-photos': 'Product photos for', 'content-kit': 'A content kit for', 'buy-smart': 'Buying for' } as Record<string, string>)[service] ?? 'For';
+  const what = ({ flyers: d.flyerKind === 'pricelist' ? 'A price list for' : d.flyerKind === 'announcement' ? 'An announcement flyer for' : 'A promo flyer for', website: 'A website for', 'content-pack': 'A content pack for', 'motion-ad': 'A motion ad for', 'video-ad': 'A video ad for', 'ai-answer-audit': 'An AI answer audit for', 'get-found': 'A market and Google report for', 'get-customers': 'Finding customers for', 'ad-launch': 'An ad campaign for', 'ad-campaign': 'An ad campaign for', 'product-photos': 'Product photos for', 'content-kit': 'A content kit for', 'buy-smart': 'Buying for' } as Record<string, string>)[service] ?? 'For';
   const GOAL: Record<string, string> = { messages: 'more WhatsApp or DM messages', sales: 'more sales on the website', calls: 'more phone calls', visits: 'more people visiting the shop', followers: 'more followers' };
   const ctaText = d.cta ? ({ whatsapp: `Order on WhatsApp ${d.whatsapp ?? d.phone ?? ''}`, call: `Call ${d.phone ?? d.whatsapp ?? ''}`, visit: `Visit us${d.address ? ` at ${d.address}` : ''}`, website: `Order at ${d.website ?? ''}`, dm: `DM us on Instagram @${d.instagram ?? ''}` } as const)[d.cta].trim() : undefined;
   const lines = [
@@ -199,7 +200,7 @@ export function detailsBrief(d: BusinessDetails, service: string): string {
     d.promote && `Promote: ${d.promote}`, d.price && `Price: ${d.price}`, ctaText && `Call to action: ${ctaText}`,
     d.format && `Format: ${d.format}${d.length ? `, ${d.length} seconds` : ''}`,
     d.platforms?.length && service === 'content-pack' && `Platforms: ${d.platforms.join(', ')}`, d.goal && `Goal: ${d.goal}`, d.tone && `Tone: ${d.tone}`,
-    d.competitors?.length && `Competitors: ${d.competitors.map((c) => (service === 'get-found' ? c : `@${c}`)).join(', ')}`,
+    d.competitors?.length && `Competitors: ${d.competitors.map((c) => (service === 'get-found' || service === 'get-customers' ? c : `@${c}`)).join(', ')}`,
     d.questions && `Questions customers ask:\n${d.questions}`, d.searches && `Customers search for: ${d.searches}`, d.research && `Wants to know about the market: ${d.research}`,
     d.adGoal && `Ad goal: ${GOAL[d.adGoal]}`, d.adBudget && `Ad budget: ${d.adBudget}`, d.adPlatforms?.length && (service === 'ad-launch' || service === 'ad-campaign') && `Run on: ${d.adPlatforms.map((p) => (p === 'meta' ? 'Instagram and Facebook' : 'TikTok')).join(', ')}`,
     d.audience && `Who buys: ${d.audience}`, d.adResults?.length && `Current ad results: ${d.adResults.length} screenshot${d.adResults.length === 1 ? '' : 's'}`,

@@ -131,10 +131,11 @@ export type Place = {
   category?: string; hours?: string; lat?: number; lng?: number; cid?: string;
 };
 
-export async function mapsSearch(job: Job, agent: Role, q: string, reason: string, page = 1): Promise<Place[]> {
+/** `at` centres the search on a point (a customer standing there); without it Serper guesses from the words. */
+export async function mapsSearch(job: Job, agent: Role, q: string, reason: string, page = 1, at?: { lat: number; lng: number; gl?: string }): Promise<Place[]> {
   const data = await buy<any>(job, {
     agent, vendor: 'Serper Maps (Orthogonal)', url: `https://${HOSTS.orthogonal}/serper/maps`,
-    body: { q, page }, reason, expectUsd: 0.006, maxUsd: 0.01,
+    body: { q, page, ...(at ? { ll: `@${at.lat.toFixed(6)},${at.lng.toFixed(6)},13z`, ...(at.gl ? { gl: at.gl } : {}) } : {}) }, reason, expectUsd: 0.006, maxUsd: 0.01,
     dryData: () => ({
       places: [1, 2, 3, 4, 5].map((i) => ({
         title: `${q} #${page}-${i}`, address: `${i} Admiralty Way, Lekki`, phoneNumber: i % 2 ? `0803 000 00${i}${page}` : undefined,
@@ -146,7 +147,7 @@ export async function mapsSearch(job: Job, agent: Role, q: string, reason: strin
   return (data?.places ?? []).map((p: any) => ({
     title: p.title, address: p.address, phone: p.phoneNumber, website: p.website, rating: p.rating, ratingCount: p.ratingCount,
     category: p.type ?? p.category, hours: typeof p.openingHours === 'object' ? Object.entries(p.openingHours).map(([d, h]) => `${d}: ${h}`).join('; ') : p.openingHours,
-    lat: p.latitude, lng: p.longitude, cid: p.cid ? String(p.cid) : undefined,
+    lat: typeof p.latitude === 'number' ? p.latitude : undefined, lng: typeof p.longitude === 'number' ? p.longitude : undefined, cid: p.cid ? String(p.cid) : undefined,
   }));
 }
 

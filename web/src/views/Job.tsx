@@ -385,7 +385,7 @@ export default function Job({ id }: { id: string }) {
   const naira = (x: number) => `₦${Math.round(x).toLocaleString('en-NG')}`;
   const files = last?.files.filter((f) => !f.startsWith('preview-')) ?? [];
   const docFiles = files.filter((f) => !isImage(f) && !isVideo(f));
-  const reportFirst = ['money-report', 'get-found', 'find-customers', 'buy-smart'].includes(o.service);
+  const reportFirst = ['money-report', 'get-found', 'get-customers', 'find-customers', 'buy-smart'].includes(o.service);
   const hasMedia = files.some((f) => isImage(f) || isVideo(f)) || /\]\((?:https?:\/\/[^)\s]+)?\/s\/[a-z0-9-]+\)/.test(last?.deliverable ?? '');
   const qaBox = last?.qa ? <div className={`qa ${last.qa.verdict === 'pass' ? 'pass' : 'revise'}`} style={{ margin: '4px 0 18px' }}><Avatar role="auditor" /><div><b>Auditor {last.qa.verdict === 'pass' ? 'passed it' : 'left notes'}</b> <span className="model">· {last.qa.model}</span>{last.qa.notes && <div style={{ fontSize: 13.5, marginTop: 2 }}>{last.qa.notes}</div>}</div></div> : null;
 

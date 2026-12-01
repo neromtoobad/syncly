@@ -45,7 +45,7 @@ const AD_GOALS: [string, string][] = [['messages', 'WhatsApp or DM messages'], [
 const AD_PLATFORMS: [string, string][] = [['meta', 'Instagram & Facebook'], ['tiktok', 'TikTok']];
 const USES: [string, string][] = [['instagram', 'Instagram'], ['whatsapp', 'WhatsApp catalogue & Status'], ['marketplace', 'Jumia, Jiji, Konga'], ['website', 'Website']];
 const LOOKS: [string, string][] = [['clean', 'Clean studio'], ['lifestyle', 'Real-life scenes'], ['bold', 'Bold colour']];
-type StepId = 'business' | 'contact' | 'links' | 'offer' | 'look' | 'content' | 'ad' | 'plan' | 'audit' | 'shots' | 'buy' | 'flyer' | 'statement' | 'kit';
+type StepId = 'business' | 'contact' | 'links' | 'offer' | 'look' | 'content' | 'ad' | 'plan' | 'audit' | 'customers' | 'shots' | 'buy' | 'flyer' | 'statement' | 'kit';
 const FLOWS: Record<string, { id: StepId; title: string }[]> = {
   website: [{ id: 'business', title: 'Your business' }, { id: 'contact', title: 'Contact & links' }, { id: 'offer', title: 'What you sell' }, { id: 'look', title: 'The look' }],
   'content-pack': [{ id: 'business', title: 'Your business' }, { id: 'links', title: 'Your accounts' }, { id: 'content', title: 'The content' }],
@@ -54,6 +54,7 @@ const FLOWS: Record<string, { id: StepId; title: string }[]> = {
   'ad-campaign': [{ id: 'business', title: 'Your business' }, { id: 'ad', title: 'The offer' }, { id: 'plan', title: 'Budget & goal' }],
   'product-photos': [{ id: 'business', title: 'Your business' }, { id: 'shots', title: 'Your photos' }],
   'get-found': [{ id: 'business', title: 'Your business' }, { id: 'audit', title: 'Your market' }],
+  'get-customers': [{ id: 'business', title: 'Your business' }, { id: 'customers', title: 'Your customers' }],
   'buy-smart': [{ id: 'business', title: 'Your business' }, { id: 'buy', title: 'What to buy' }],
   flyers: [{ id: 'business', title: 'Your business' }, { id: 'flyer', title: 'The flyer' }],
   'content-kit': [{ id: 'business', title: 'Your business' }, { id: 'kit', title: 'Photos & offer' }],
@@ -140,15 +141,15 @@ export default function BusinessForm({ service, onSubmit, busy, email, setEmail,
   const reach = !!(d.whatsapp.trim() || d.phone.trim() || d.email.trim());
   const ctaReady = d.cta === 'whatsapp' || d.cta === 'call' ? !!(d.whatsapp.trim() || d.phone.trim()) : d.cta === 'dm' ? !!d.instagram.trim() : d.cta === 'website' ? !!d.website.trim() : d.cta === 'visit' ? !!d.address.trim() : true;
   const valid: Record<StepId, boolean> = {
-    business: !!(d.name.trim() && d.offer.trim() && (service !== 'get-found' || d.city.trim() || d.area.trim())),
-    contact: reach, links: true, offer: true, look: true, content: d.platforms.length > 0, ad: ['motion-ad', 'ad-launch'].includes(service) && !!(d.instagram.trim() || d.website.trim()) ? !!(service === 'motion-ad' || d.promote.trim()) : !!(d.promote.trim() && ctaReady), audit: true,
+    business: !!(d.name.trim() && d.offer.trim() && ((service !== 'get-found' && service !== 'get-customers') || d.city.trim() || d.area.trim())),
+    contact: reach, links: true, offer: true, look: true, content: d.platforms.length > 0, ad: ['motion-ad', 'ad-launch', 'ad-campaign'].includes(service) && !!(d.instagram.trim() || d.website.trim()) ? !!(service === 'motion-ad' || d.promote.trim()) : !!(d.promote.trim() && ctaReady), audit: true, customers: true,
     plan: d.adPlatforms.length > 0, shots: d.photos.length > 0, buy: !!(d.items.trim() && !vagueItems(d.items) && (d.deliverTo.trim() || d.city.trim() || d.area.trim())),
     flyer: (d.flyerKind === 'pricelist' ? !!d.menu.trim() : !!d.promote.trim()) && !!(d.whatsapp.trim() || d.phone.trim() || d.instagram.trim() || d.website.trim() || d.address.trim()),
     statement: d.statements.length > 0,
     kit: (d.photos.length > 0 || !!d.instagram.trim() || !!d.website.trim()) && !!(d.whatsapp.trim() || d.phone.trim() || d.instagram.trim() || d.website.trim() || d.address.trim()),
   };
   const why: Partial<Record<StepId, string>> = {
-    business: service === 'get-found' ? 'Add the business name, what you sell, and the area or city.' : 'Add the business name and what you sell.',
+    business: service === 'get-found' || service === 'get-customers' ? 'Add the business name, what you sell, and the area or city.' : 'Add the business name and what you sell.',
     contact: 'Add at least one way customers can reach you.', content: 'Pick at least one platform.',
     ad: !d.promote.trim() ? (['motion-ad', 'ad-launch', 'ad-campaign'].includes(service) && service === 'motion-ad' ? 'Add your Instagram or website, or say what the ad is for.' : 'Say what the ad is for.') : 'Add the contact detail for your call to action.',
     flyer: d.flyerKind === 'pricelist' && !d.menu.trim() ? 'Add your items and prices.' : !d.promote.trim() && d.flyerKind !== 'pricelist' ? 'Say what the flyer is for.' : 'Add how customers reach you.',
@@ -194,7 +195,7 @@ export default function BusinessForm({ service, onSubmit, busy, email, setEmail,
     <div className="checks">{options.map(([v, l]) => <button type="button" key={v} className={`chip click${d[k] === v ? ' on' : ''}`} onClick={() => set(k, v)}>{l}</button>)}</div>
   );
   const notes = (hint: string) => <label className="field">Anything else <span className="hint">{hint}</span><textarea style={{ minHeight: 80 }} value={d.notes} onChange={(e) => set('notes', e.target.value)} /></label>;
-  const emailHint: Record<string, string> = { flyers: 'We send your flyers here.', 'content-kit': 'We send your content kit here.', 'money-report': 'We send the private link to your report here, and only here.', website: 'We send the finished site here.', 'content-pack': 'We send your content pack here.', 'motion-ad': 'We send your motion ad here.', 'ad-campaign': 'We send your ads, the video and the plan here.', 'ad-launch': 'We send your ads and the plan here.', 'product-photos': 'We send your photos here.', 'get-found': 'We send the report here.', 'buy-smart': 'We send the best offers and the seller checks here.' };
+  const emailHint: Record<string, string> = { flyers: 'We send your flyers here.', 'content-kit': 'We send your content kit here.', 'money-report': 'We send the private link to your report here, and only here.', website: 'We send the finished site here.', 'content-pack': 'We send your content pack here.', 'motion-ad': 'We send your motion ad here.', 'ad-campaign': 'We send your ads, the video and the plan here.', 'ad-launch': 'We send your ads and the plan here.', 'product-photos': 'We send your photos here.', 'get-found': 'We send the report here.', 'get-customers': 'We send your customer list and the report here.', 'buy-smart': 'We send the best offers and the seller checks here.' };
 
   return (
     <div className="bform">
@@ -380,6 +381,19 @@ export default function BusinessForm({ service, onSubmit, busy, email, setEmail,
             <textarea style={{ minHeight: 70 }} value={d.research} onChange={(e) => set('research', e.target.value)} placeholder="What do the top salons in Wuse charge for braids?" />
           </label>
           <label className="field">A question your customers ask <span className="hint">Optional. We ask ChatGPT, Gemini, Claude and Perplexity too.</span>
+            <textarea style={{ minHeight: 80 }} value={d.questions} onChange={(e) => set('questions', e.target.value)} placeholder="Do you deliver to Victoria Island?" />
+          </label>
+        </div>
+      )}
+
+      {cur === 'customers' && (
+        <div className="form">
+          {text('audience', 'Who buys from you', 'Offices in Ikeja that order lunch for staff', 'Optional. Leave it out and the team works out who buys, and who can send you customers.')}
+          <div className="two-up">{text('whatsapp', 'Your WhatsApp number', '0803 555 0142', 'Optional. It goes into your Google profile checks.', 'tel')}{text('website', 'Website', 'yourbusiness.com', 'Optional. We read it for your real hours and prices.')}</div>
+          <div className="two-up">{text('instagram', 'Instagram', '@yourbusiness')}{text('maps', 'Google Maps link', 'https://maps.app.goo.gl/…', 'Optional. Helps us find the right listing.', 'url')}</div>
+          {text('searches', 'What customers type to find a business like yours', 'small chops Surulere, party catering Lagos', 'Optional. We check where you show up on Google Maps for these.')}
+          {text('competitors', 'Businesses you compete with', 'Amala Shitta, The Place Yaba', 'Optional, up to 3, separated by commas. We compare you with them and leave them off your list.')}
+          <label className="field">A question your customers ask <span className="hint">Optional. We ask ChatGPT too, and check its answer against your details.</span>
             <textarea style={{ minHeight: 80 }} value={d.questions} onChange={(e) => set('questions', e.target.value)} placeholder="Do you deliver to Victoria Island?" />
           </label>
         </div>

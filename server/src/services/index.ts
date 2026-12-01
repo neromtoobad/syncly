@@ -17,6 +17,7 @@ import { moneyReport } from './money-report.ts';
 import { flyers } from './flyers.ts';
 import { contentKit } from './content-kit.ts';
 import { adCampaign } from './ad-campaign.ts';
+import { getCustomers } from './get-customers.ts';
 import type { Job } from '../job.ts';
 import type { BusinessDetails } from '../details.ts';
 
@@ -36,6 +37,7 @@ export const SERVICES: Record<string, Runnable> = {
   [flyers.id]: flyers,
   [contentKit.id]: contentKit,
   [adCampaign.id]: adCampaign,
+  [getCustomers.id]: getCustomers,
   [videoAd.id]: videoAd,
   [aiAnswerAudit.id]: aiAnswerAudit,
   [bestPrice.id]: bestPrice,
@@ -112,7 +114,14 @@ export const CATALOG = [
     example: 'Product photos of Adunni Naturals’ 250 g whipped shea body butter jar for Instagram, WhatsApp and Jumia, clean look',
   },
   {
-    id: 'get-found', name: 'Market & Google Report', dept: 'Sales & Research', live: true, priceUsd: 1, listedCostUsd: 1.5, etaMin: 5,
+    id: 'get-customers', name: 'Get Customers', dept: 'Sales & Research', live: true, priceUsd: 1, listedCostUsd: 0.6, etaMin: 6,
+    tagline: 'Who to message this week, with the message written, and whether customers who search can find you.',
+    youGet: ['Up to 40 businesses likely to buy from you (or to send you customers), best fits first, each with a first message written from its real details and a one-tap WhatsApp link', 'People asking for what you sell right now, with links', 'Where you show on Google Maps from 5 spots around your shop, and who shows above you; not on Google yet? A 20-minute setup with your details filled in', 'Your Google profile checked line by line, with a new description and review replies to paste', 'What ChatGPT tells customers about you, every wrong fact quoted', 'This week’s 3 actions on one phone screen, and a tracker for every reply'],
+    team: ['researcher', 'scout', 'reader', 'investigator', 'analyst', 'writer', 'auditor', 'messenger'],
+    example: 'Mama Put Kitchen, a restaurant in Yaba, Lagos. We cater office lunches and parties. Customers search "jollof rice yaba"',
+  },
+  {
+    id: 'get-found', name: 'Market & Google Report', dept: 'Sales & Research', live: false, priceUsd: 1, listedCostUsd: 1.5, etaMin: 5,
     tagline: 'Where you rank on Google Maps and in ChatGPT, who shows up instead, your competitors and what they charge, and what to fix first.',
     youGet: ['Your Google Maps position from 9 spots around your shop, for the searches customers really type, as a coloured map', 'Not on Google yet? A 20-minute setup guide with your details filled in', 'You next to the businesses that show above you: rating, reviews, website, hours', 'Your market: competitors, their prices, what customers want and how you can win, every claim cited to a source', 'What ChatGPT, Gemini, Claude and Perplexity tell customers about you, every wrong fact quoted, and your Google profile checked line by line', 'One fix list, most urgent first, a new profile description and review replies to paste, checked by an independent AI'],
     team: ['researcher', 'scout', 'reader', 'investigator', 'analyst', 'writer', 'auditor', 'messenger'],
@@ -126,7 +135,7 @@ export const CATALOG = [
     example: '2 chest freezers (300 L) and a double-basket deep fryer, new, delivered to Surulere, Lagos. Budget ₦900k. Also talking to @frostking_ng on Instagram',
   },
   {
-    id: 'find-customers', name: 'Find Customers', dept: 'Sales & Research', live: true, priceUsd: 1, listedCostUsd: 0.5, etaMin: 4,
+    id: 'find-customers', name: 'Find Customers', dept: 'Sales & Research', live: false, priceUsd: 1, listedCostUsd: 0.5, etaMin: 4,
     tagline: 'Tell us what you sell; we find the businesses most likely to buy it, with their contacts and a first message for each.',
     youGet: ['Who buys what you sell: 2–3 customer types, and the sign that each one needs you now (no website, new, few reviews)', 'Up to 40 of them from Google Maps, best fits first, with phone, WhatsApp link, website and verified email where published', 'A personal first message for every business, written from its real details, ready to send', 'People publicly asking for what you offer right now, with links', 'Where to find more of them, a 7-day outreach plan and a pitch to paste anywhere'],
     team: ['researcher', 'analyst', 'scout', 'reader', 'investigator', 'writer', 'auditor', 'messenger'],

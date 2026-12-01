@@ -25,7 +25,7 @@ type Prompt = { kind: Kind; type: 'direct' | 'discovery'; text: string; expects:
 type Cite = { title: string; url: string };
 type Verdict = 'correct' | 'wrong' | 'made_up' | 'unverifiable';
 type Fact = { id: string; field: string; quote: string; claim: string; verdict: Verdict; truth: string; final?: Verdict | 'disputed'; auditNote?: string };
-type EngineId = 'chatgpt' | 'gemini' | 'claude' | 'perplexity';
+export type EngineId = 'chatgpt' | 'gemini' | 'claude' | 'perplexity';
 export type Answer = {
   id: string; engine: EngineId; label: string; model: string; webSearch?: boolean; prompt: Prompt; text: string; cites: Cite[]; error?: string;
   named?: boolean; rank?: [number, number]; facts: Fact[]; missing: string[]; competitors: string[];
@@ -594,7 +594,10 @@ export type AuditResult = {
  * rule-based fixes and report sections. `kinds` picks the standard questions; the owner's own question from
  * the order form is always asked.
  */
-export async function auditAnswers(job: Job, spec: Spec, truth: Truth, d?: BusinessDetails, opts: { kinds?: Kind[]; mentions?: boolean } = {}): Promise<AuditResult> {
+export async function auditAnswers(job: Job, spec: Spec, truth: Truth, d?: BusinessDetails, opts: { kinds?: Kind[]; mentions?: boolean; engines?: EngineId[] } = {}): Promise<AuditResult> {
+  // `engines` narrows the panel (Get Customers asks ChatGPT only: the others often drop out, and each answer is $0.10)
+  const ENG = opts.engines ? ENGINES.filter((e) => opts.engines!.includes(e.id)) : ENGINES;
+  const forP = (p: { type: string }) => enginesFor(p).filter((e) => ENG.includes(e));
   const where = place(spec);
   const record = recordText(spec, truth);
   const seen = opts.mentions === false ? undefined : await mentions(job, spec, truth);
@@ -611,16 +614,16 @@ export async function auditAnswers(job: Job, spec: Spec, truth: Truth, d?: Busin
   ] as Prompt[]).filter((p) => kinds.includes(p.kind));
   // the customer's own question from the order form, asked about the business by name
   if (d?.questions) prompts.push({ kind: 'custom', type: 'direct', text: `About ${spec.name} in ${where}: ${d.questions.split('\n')[0].trim().slice(0, 160)}`, expects: ['other'] });
-  job.log('researcher', 'plan', `${prompts.length} questions, ${prompts.reduce((t, p) => t + enginesFor(p).length, 0)} answers from ${ENGINES.length} assistants, web search on`);
+  job.log('researcher', 'plan', `${prompts.length} questions, ${prompts.reduce((t, p) => t + forP(p).length, 0)} answers from ${ENG.length === 1 ? ENG[0].label : `${ENG.length} assistants`}, web search on`);
 
   // Two lanes ask; the analyst checks each question as soon as all four answers to it are in
-  const states = new Map(ENGINES.map((e) => [e.id, { model: preferred[e.id] ?? e.models[0], ok: false, fails: 0, down: '' } as EngineState]));
+  const states = new Map(ENG.map((e) => [e.id, { model: preferred[e.id] ?? e.models[0], ok: false, fails: 0, down: '' } as EngineState]));
   const pending = new Map<string, Promise<Answer>>();
   for (const lane of LANES) {
     let prev: Promise<unknown> = Promise.resolve();
     for (const p of prompts) for (const id of lane.engines) {
-      const e = ENGINES.find((x) => x.id === id);
-      if (!e || !enginesFor(p).includes(e)) continue;
+      const e = ENG.find((x) => x.id === id);
+      if (!e || !forP(p).includes(e)) continue;
       const next = prev.then(() => ask(job, e, lane.agent, p, spec, states.get(id)!));
       pending.set(`${id}:${p.kind}`, next);
       prev = next;
@@ -630,7 +633,7 @@ export async function auditAnswers(job: Job, spec: Spec, truth: Truth, d?: Busin
   let n = 0;
   const answers: Answer[] = [];
   for (const p of prompts) {
-    const batch = await Promise.all(enginesFor(p).map((e) => pending.get(`${e.id}:${p.kind}`)!));
+    const batch = await Promise.all(forP(p).map((e) => pending.get(`${e.id}:${p.kind}`)!));
     answers.push(...batch);
     await judge(job, spec, record, p, batch, qa, () => `F${++n}`);
   }
@@ -653,7 +656,7 @@ export async function auditAnswers(job: Job, spec: Spec, truth: Truth, d?: Busin
 
   const literal = answered.every((a) => a.facts.every((f) => a.text.includes(f.quote)) && a.competitors.every((c) => a.text.includes(c)));
   const issues = [
-    answered.length < answers.length ? `${answered.length} of ${answers.length} answers came back (${ENGINES.map((e) => [e.label, answers.filter((a) => a.engine === e.id && !a.text).length] as const).filter(([, k]) => k).map(([l, k]) => `${l}: ${k} missing`).join(', ')})` : '',
+    answered.length < answers.length ? `${answered.length} of ${answers.length} answers came back (${ENG.map((e) => [e.label, answers.filter((a) => a.engine === e.id && !a.text).length] as const).filter(([, k]) => k).map(([l, k]) => `${l}: ${k} missing`).join(', ')})` : '',
     qa.droppedFacts ? `${nOf(qa.droppedFacts, 'analyst statement')} dropped: quote not word for word in the answer` : '',
     qa.droppedComps ? `${nOf(qa.droppedComps, 'competitor name')} dropped: not in the answer` : '',
     qa.unjudged ? `${nOf(qa.unjudged, 'answer')} the analyst did not return` : '',
@@ -665,12 +668,12 @@ export async function auditAnswers(job: Job, spec: Spec, truth: Truth, d?: Busin
   const worst = [...wrong.filter((x) => x.f.field === 'status'), ...wrong.filter((x) => x.f.field === 'hours'), ...wrong, ...made][0];
 
   // Report sections
-  const models = ENGINES.map((e) => { const a = answered.find((x) => x.engine === e.id); return a ? `${e.label} (${a.model})` : `${e.label} (no answers)`; });
+  const models = ENG.map((e) => { const a = answered.find((x) => x.engine === e.id); return a ? `${e.label} (${a.model})` : `${e.label} (no answers)`; });
   const md: AuditResult['md'] = {
     stats: `**Named in ${named.length} of ${disc.length} recommendation answers · ${wrong.length} wrong fact${wrong.length === 1 ? '' : 's'} · ${made.length} claim${made.length === 1 ? '' : 's'} not found in your records · ${unanswered.length} question${unanswered.length === 1 ? '' : 's'} left unanswered**`,
     scorecard: (h) => {
       const L = [`${h} Scorecard`, '', '| Assistant | Named you when asked for a recommendation | Facts right | Wrong | Not in your records | Answers missing basics | Web search used |', '|---|---|---|---|---|---|---|'];
-      for (const e of ENGINES) {
+      for (const e of ENG) {
         const as = answered.filter((a) => a.engine === e.id);
         const f = (v: Verdict) => as.reduce((s, a) => s + a.facts.filter((x) => x.final === v).length, 0);
         const dd = as.filter((a) => a.prompt.type === 'discovery');
@@ -693,7 +696,7 @@ export async function auditAnswers(job: Job, spec: Spec, truth: Truth, d?: Busin
       ...(seen ? ['', `Beyond this snapshot: DataForSEO's database of ${seen.scope} has **${seen.total}** answer${seen.total === 1 ? '' : 's'} citing ${truth.domain}${seen.questions.length ? `, e.g. for “${seen.questions.join('”, “')}”` : ''}.`] : []), ''],
     detail: (h) => {
       const L = [`${h} Answer by answer`, ''];
-      for (const e of ENGINES) {
+      for (const e of ENG) {
         const as = answers.filter((a) => a.engine === e.id);
         const m = as.find((a) => a.text)?.model;
         L.push(`${h}# ${e.label}${m ? ` · ${m}` : ''}`, '', '| Question | Result | Recommended instead | Sources cited |', '|---|---|---|---|');
@@ -717,7 +720,7 @@ export async function auditAnswers(job: Job, spec: Spec, truth: Truth, d?: Busin
       return [...L, ''];
     },
     method: [
-      `- ${prompts.length} questions a customer would ask, put to ${ENGINES.length} assistants through their APIs on ${today()} with web search on: ${models.join(', ')}. Questions asked by name: ${prompts.filter((p) => p.type === 'direct').length}; recommendation questions: ${prompts.filter((p) => p.type === 'discovery').length}.`,
+      `- ${prompts.length} questions a customer would ask, put to ${ENG.length === 1 ? ENG[0].label : `${ENG.length} assistants`} through ${ENG.length === 1 ? 'its API' : 'their APIs'} on ${today()} with web search on: ${models.join(', ')}. Questions asked by name: ${prompts.filter((p) => p.type === 'direct').length}; recommendation questions: ${prompts.filter((p) => p.type === 'discovery').length}.`,
       '- The truth is your Google listing (via Google Maps and your Google Business Profile) and your own website, read the same day. If those are out of date, an assistant can look "wrong" while being right; the fix is the same: make your records correct.',
       `- One model compared every statement with your record. Every quote had to appear word for word in the saved answer, and every business named as a competitor had to appear in it too. ${aud.ok ? `A second model from a different company (${MODELS.auditor}) then judged every statement again without seeing the first verdict. A statement counts as wrong or not-found only when both agree.` : `The second, independent check (${MODELS.auditor}) did not run this time, so the wrong and not-found statements are the first model's judgement only: verify them against your records before acting.`}`,
       ...(disputed.length ? [`- ${disputed.length} statement${disputed.length === 1 ? '' : 's'} where the two checkers disagreed, left out of the score: ${disputed.map(({ a, f }) => `${a.label} “${cell(shown(f.quote))}” (${f.auditNote})`).join('; ')}.`] : []),

@@ -27,6 +27,7 @@ const SHOWCASE: Record<string, string> = {
   'get-found': 'A Google Maps rank grid beside three findings',
   'money-report': 'A money chart from a bank statement beside three findings',
   'find-customers': 'Three local businesses, each with a WhatsApp message ready',
+  'get-customers': 'Three local businesses with a WhatsApp message ready, beside your Google Maps position',
   'buy-smart': 'Three offers for a chest freezer, each with a seller check',
 };
 
@@ -56,6 +57,9 @@ export function Preview({ id }: { id: string }) {
     );
     case 'buy-smart': return (
       <div className="pv pv-buy">{[['Konga', '₦412,000', 'g', 'Safe'], ['@frostking_ng', '₦389,000', 'a', 'Check'], ['Jiji seller', '₦305,000', 'r', 'Risky']].map(([s, p, c, l]) => <p key={s}><span>{s}</span><b>{p}</b><i className={c}>{l}</i></p>)}</div>
+    );
+    case 'get-customers': return (
+      <div className="pv pv-leads">{[['Bloom Salon', 'New · 12 reviews'], ['Mama Tee Kitchen', 'Can send you customers'], ['Glow Spa Wuse', 'No website']].map(([n, s]) => <p key={n}><span className="av">{n[0]}</span><span className="t"><b>{n}</b><small>{s}</small></span><span className="wa">{WA}</span></p>)}<span className="ready">✓ a first message for each · top 3 on Google Maps at 2 of 5 spots</span></div>
     );
     case 'find-customers': return (
       <div className="pv pv-leads">{[['Bloom Salon', 'No website'], ['Mama Tee Kitchen', 'New · 12 reviews'], ['Glow Spa Wuse', 'No website']].map(([n, s]) => <p key={n}><span className="av">{n[0]}</span><span className="t"><b>{n}</b><small>{s}</small></span><span className="wa">{WA}</span></p>)}<span className="ready">✓ a first message for each</span></div>
