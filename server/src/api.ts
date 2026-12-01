@@ -32,6 +32,7 @@ import { escrowConfig, refreshBondFree } from './escrow.ts';
 import { MODE as CFO_MODE, POLICY as CFO_POLICY, freshSnapshot, reclaimSurplus, startTreasury, teamShortfall, tick as cfoTick } from './cfo/treasury.ts';
 import { decisions as cfoDecisions, verifyLog } from './cfo/log.ts';
 import { tractionReport } from './traction.ts';
+import { chat, chatLog } from './chat.ts';
 import { approveBill, booksCsv, cancelDoc, confirmBusiness, createBill, createInvoice, desk, getDoc, payConfig, payTick, payWatchlist, publicDoc, registerBusiness, reportFor, syncPaid } from './pay.ts';
 import { vendorPayees } from './payees.ts';
 import { screeningStatus, startScreening } from './screen.ts';
@@ -124,6 +125,18 @@ app.get('/api/owner', (c) => {
   return c.json({ error: 'That key doesn\'t open the books.' }, 401);
 });
 app.get('/api/escrow', (c) => c.json(escrowConfig()));
+// The chat on every page (chat.ts): answers from the menu and the docs, and can hand back an order draft.
+app.post('/api/chat', async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  try { return c.json(await chat(b, clientIp(c))); }
+  catch (e: any) {
+    const msg = String(e?.message ?? e);
+    if (/Type a question|a lot of messages/.test(msg)) return c.json({ error: msg }, /a lot/.test(msg) ? 429 : 400);
+    console.error('[chat]', msg);
+    return c.json({ error: 'The chat couldn\'t answer just now. Try again in a minute, or email hello@hiresyncly.site.' }, 502);
+  }
+});
+app.get('/api/chat/log', (c) => (isOwner(c) ? c.json(chatLog(c.req.query('day') ?? undefined)) : c.json({ error: 'owner only' }, 401)));
 // Referrals: anyone can check a promo code (it names the business that shared it); the owner sees them all.
 app.get('/api/referral/:code', (c) => {
   const code = cleanCode(c.req.param('code')), by = ownerOf(code);

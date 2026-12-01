@@ -263,6 +263,9 @@ function readyNeeds() {
   const need: Partial<Record<Role, number>> = {}, by: Partial<Record<Role, string>> = {};
   const perService = CATALOG.filter((c) => c.live).map((c) => ({ id: c.id, name: c.name, spend: spendFor(c.id) }));
   for (const { name, spend } of perService) for (const [r, v] of Object.entries(spend) as [Role, number][]) if ((v ?? 0) > (need[r] ?? 0)) { need[r] = v; by[r] = name; }
+  // The Messenger also pays for every reply in the site's chat (chat.ts): keep a day of it ready.
+  const chatDay = Number(process.env.CHAT_DAY_USD ?? 0.5);
+  if (chatDay > (need.messenger ?? 0)) { need.messenger = chatDay; by.messenger = 'a day of the site chat'; }
   return { need, by, perService };
 }
 
