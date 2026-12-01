@@ -2,7 +2,7 @@
 // the deliverable. Saved as data/jobs/<id>/{job.json, deliverable.md, files}. The receipt is the
 // record of every tool the team bought, from whom, for how much, and why. Customers see the work and
 // the Arc settlements; the amounts are for the owner's private books.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { DATA_DIR, DRY } from './config.ts';
@@ -26,6 +26,7 @@ export class Job {
   deliverable = '';
   files: { name: string; content: string | Buffer }[] = []; // extra deliverables: CSV, images, video, a site
   qa?: { verdict: 'pass' | 'revise'; notes: string; model: string };
+  hold?: { notes: string[]; at: string }; // a problem a customer would see survived the fix rounds: the owner looks first
   status: 'running' | 'delivered' | 'failed' = 'running';
   error?: string;
   quiet = !!process.env.OUTLAY_QUIET;
@@ -53,6 +54,19 @@ export class Job {
     if (!this.quiet) console.log(`  ▸ ${agent.padEnd(10)} ${step}${note ? ` · ${note}` : ''}`);
     publish({ type: 'step', orderId: this.orderId, jobId: this.id, data: isPrivate(this.service) ? { ...s, note: '' } : s });
     this.save();
+  }
+
+  /** A finished job read back from disk (files included), e.g. to send a held delivery after a restart. */
+  static load(id: string): Job | undefined {
+    const d = join(DATA_DIR, 'jobs', id), f = join(d, 'job.json');
+    if (!/^job_[a-z0-9_]+$/.test(id) || !existsSync(f)) return undefined;
+    const raw = JSON.parse(readFileSync(f, 'utf8'));
+    const j = new Job(raw.service, raw.brief, raw.policy, raw.orderId);
+    const { files, dry, spentUsd, ...rest } = raw;
+    Object.assign(j, rest);
+    j.deliverable = existsSync(join(d, 'deliverable.md')) ? readFileSync(join(d, 'deliverable.md'), 'utf8') : '';
+    j.files = (files as string[] ?? []).filter((n) => existsSync(join(d, n))).map((n) => ({ name: n, content: readFileSync(join(d, n)) }));
+    return j;
   }
 
   dir() {

@@ -24,7 +24,7 @@ import { LINKS, chowdeckHours, readChowdeck, samePhone } from './site/links.ts';
 import { FORMATS, countScan, posterHtml, posterTargets, scanStats, type PosterOpts } from './site/poster.ts';
 import { renderPoster } from './browser.ts';
 import { nairaDecide, nairaFollowUp, nairaQuote, nairaStatus, onBachsEvent, startNaira, verifyBachs } from './naira.ts';
-import { autoAcceptDue, createQuote, decide, isCustomer, saveOrder, NOT_CUSTOMER, publicBrief, sameSecret, redoOnTheHouse, escrowPending, getOrder, listOrders, noteForRevision, openEscrow, readJob, replay, resumeInterrupted, retry, start, syncEscrow, type Order } from './orders.ts';
+import { autoAcceptDue, holdsDue, sendHeld, rerunHeld, createQuote, decide, isCustomer, saveOrder, NOT_CUSTOMER, publicBrief, sameSecret, redoOnTheHouse, escrowPending, getOrder, listOrders, noteForRevision, openEscrow, readJob, replay, resumeInterrupted, retry, start, syncEscrow, type Order } from './orders.ts';
 import { cleanCode, creditsOf, issueCode, ownerOf, referralLeftUsd, referralReport, REFERRAL_WEEKLY_USD } from './referrals.ts';
 import { escrowConfig, refreshBondFree } from './escrow.ts';
 import { MODE as CFO_MODE, POLICY as CFO_POLICY, freshSnapshot, reclaimSurplus, startTreasury, teamShortfall, tick as cfoTick } from './cfo/treasury.ts';
@@ -218,13 +218,18 @@ const WHAT: Record<string, string> = { 'money-report': 'report', 'get-found': 'r
 function view(id: string, c?: any) {
   const o = getOrder(id)!;
   const open = full(o, c);
-  const runs = o.runs.map((r) => readJob(r)).filter(Boolean).map((r: any) => (open ? r : { ...r, deliverable: teaser(r.deliverable ?? '', WHAT[o.service] ?? 'work') }));
+  const boss = !!c && isOwner(c);
+  // a held job is the owner's until they send it: the customer sees that it's in a final check, never the work
+  const hidden = o.status === 'held' && !boss;
+  const runs = o.runs.map((r) => readJob(r)).filter(Boolean)
+    .map((r: any) => (boss ? r : { ...r, hold: undefined }))
+    .map((r: any) => (hidden ? { ...r, deliverable: '', files: [], steps: r.steps?.map((x: any) => ({ ...x, note: '' })), qa: r.qa ? { verdict: r.qa.verdict, notes: '', model: r.qa.model } : r.qa } : open ? r : { ...r, deliverable: teaser(r.deliverable ?? '', WHAT[o.service] ?? 'work') }));
   const mask = (e: string) => e.replace(/^(.).*(@.*)$/, '$1•••$2');
   const details = o.details && (o.details as any).email && !(c && isOwner(c)) ? { ...o.details, email: mask(String((o.details as any).email)) } : o.details;
   // the customer's own promo code, once they have accepted work (only on their keyed link)
   const mineView = o.status === 'accepted' && !!c && (isOwner(c) || (!!o.customerKey && sameSecret(keyOf(c), o.customerKey)));
   const refer = mineView ? (() => { const code = issueCode(o.email); return code ? { ...creditsOf(o.email), code } : null; })() : null;
-  const base = { ...o, refer, privateKey: undefined, customerKey: undefined, keyed: !!o.customerKey, details, email: mask(o.email), runs, live: liveJobs.get(o.id) ?? null, team: [...(findService(o.service)?.team ?? [])], released: open, withdrawn: withdrawn(o), private: !!o.privateKey, unlocked: unlocked(o, c) };
+  const base = { ...o, hold: boss ? o.hold : undefined, refer, privateKey: undefined, customerKey: undefined, keyed: !!o.customerKey, details, email: mask(o.email), runs, live: liveJobs.get(o.id) ?? null, team: [...(findService(o.service)?.team ?? [])], released: open, withdrawn: withdrawn(o), private: !!o.privateKey, unlocked: unlocked(o, c) };
   if (unlocked(o, c)) return base;
   const quiet = (st: any[] = []) => st.map((x) => ({ ...x, note: '' }));
   return {
@@ -326,6 +331,21 @@ app.post('/api/orders/:id/redo', async (c) => {
   try { const n = redoOnTheHouse(o, { name: str(fix?.name, 80), instagram: str(fix?.instagram, 40), website: str(fix?.website, 200) }); return c.json({ ...shown(c, view(n.id, c)), customerKey: n.customerKey }); } catch (e: any) { return c.json({ error: e.message }, 400); }
 });
 
+// A held job (the reviewer still saw a problem after the fix rounds): the owner sends it as it is, or runs it again.
+app.post('/api/orders/:id/hold/:action', async (c) => {
+  if (!isOwner(c)) return c.json({ error: 'owner only' }, 401);
+  const o = getOrder(c.req.param('id'));
+  if (!o) return c.json({ error: 'No order with that ID.' }, 404);
+  const action = c.req.param('action');
+  if (action === 'rerun' && !DRY && !hasSeed()) return c.json({ error: 'The team is still clocking in. Try again in a few minutes.' }, 503);
+  try {
+    if (action === 'send') await sendHeld(o, 'owner');
+    else if (action === 'rerun') rerunHeld(o);
+    else return c.json({ error: 'send or rerun' }, 400);
+    return c.json(shown(c, view(o.id, c)));
+  } catch (e: any) { return c.json({ error: e.message }, 400); }
+});
+
 // The owner looks up a website order's private editor link, to send a customer who lost the delivery email.
 app.get('/api/orders/:id/edit-link', (c) => {
   if (!isOwner(c)) return c.json({ error: 'owner only' }, 401);
@@ -392,6 +412,7 @@ app.get('/api/orders/:id/files/:name', async (c) => {
   if (!o || !/^[a-z0-9._-]+$/i.test(name)) return c.text('not found', 404);
   if (name === 'job.json' && !isOwner(c)) return c.text('not found', 404); // the job record holds our costs
   if (!unlocked(o, c)) return c.text('not found', 404); // a private report's files open only with its key
+  if (o.status === 'held' && !isOwner(c)) return c.text('not found', 404); // held for the owner's look: nothing out yet
   // Until the customer accepts, a paid job's media is served as watermarked previews and nothing else downloads.
   let f: string | undefined;
   if (name.startsWith(PREVIEW)) {
@@ -697,7 +718,7 @@ app.get('/api/events', (c) =>
 
 // The web app (web/, Next.js) is its own service and proxies /api here (OUTLAY_API_URL).
 
-setInterval(() => autoAcceptDue(), 60_000);
+setInterval(() => { autoAcceptDue(); holdsDue(); }, 60_000);
 // jobs a deploy or crash cut off are picked up again once the server is up
 setTimeout(() => resumeInterrupted(), 5_000);
 // customer sites are rebuilt with this version of the engine (their sources hold every edit the owner made)

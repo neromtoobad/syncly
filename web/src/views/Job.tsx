@@ -24,7 +24,9 @@ function Stepper({ o }: { o: Order }) {
   const working = ['queued', 'running', 'revision'].includes(st);
   const steps: { label: string; note: string; cls: string }[] = [
     { label: 'Ordered', note: o.payment ? (o.payment.mode === 'promo' ? 'Free first job' : o.payment.mode === 'simulated' ? 'Paid (demo)' : o.naira ? 'Paid in naira' : 'Paid into escrow') : o.naira?.status === 'open' ? 'Awaiting naira' : 'Quoted', cls: 'done' },
-    { label: st === 'revision' || (working && o.revisionNote) ? 'Revising' : 'Team working', note: working ? 'Live now' : `${o.runs.length} run${o.runs.length === 1 ? '' : 's'}`, cls: working ? 'now' : 'done' },
+    st === 'held'
+      ? { label: 'Final check', note: 'Before it reaches you', cls: 'now' }
+      : { label: st === 'revision' || (working && o.revisionNote) ? 'Revising' : 'Team working', note: working ? 'Live now' : `${o.runs.length} run${o.runs.length === 1 ? '' : 's'}`, cls: working ? 'now' : 'done' },
     { label: st === 'failed' ? 'Not delivered' : 'Delivered', note: o.deliveredAt ? timeAgo(o.deliveredAt) : st === 'failed' ? 'Refund + bond' : 'Soon', cls: st === 'failed' ? 'bad' : o.deliveredAt ? 'done' : '' },
     {
       label: st === 'accepted' ? 'Accepted' : st === 'rejected' ? 'Rejected' : 'Your decision',
@@ -33,6 +35,30 @@ function Stepper({ o }: { o: Order }) {
     },
   ];
   return <div className="stepper">{steps.map((s, i) => <motion.div key={s.label} className={`s ${s.cls}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.08 }}><b>{s.label}</b><span>{s.note}</span></motion.div>)}</div>;
+}
+
+/** The owner's look at a held job: what the reviewer still saw, and send it as it is or run it again. */
+function HoldPanel({ o, onUpdate }: { o: Order; onUpdate: (o: Order) => void }) {
+  const [busy, setBusy] = useState<'send' | 'rerun' | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const h = o.hold!;
+  async function act(action: 'send' | 'rerun') {
+    setBusy(action); setErr(null);
+    try { onUpdate(await api<Order>(`/api/orders/${o.id}/hold/${action}`, { method: 'POST' })); } catch (e: any) { setErr(e.message); } finally { setBusy(null); }
+  }
+  return (
+    <section className="card pad stage holdcard">
+      <h3 className="t">Held for you: the customer hasn't seen this yet</h3>
+      <p className="muted" style={{ margin: 0 }}>The reviewer still saw {h.notes.length === 1 ? 'this' : 'these'} after the fix rounds. Look at the work below, then send it or run it again.</p>
+      <ul>{h.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+      <div className="row">
+        <button className="btn primary" disabled={!!busy} onClick={() => act('send')}>{busy === 'send' ? 'Sending…' : 'Send it as it is'}</button>
+        <button className="btn secondary" disabled={!!busy} onClick={() => act('rerun')}>{busy === 'rerun' ? 'Starting…' : 'Run it again'}</button>
+      </div>
+      <p className="muted" style={{ fontSize: 13, margin: 0 }}>If you do nothing, it goes to the customer as it is at {when(h.releaseBy)}. Running it again is free to the customer.</p>
+      {err && <div className="error">{err}</div>}
+    </section>
+  );
 }
 
 function Timeline({ steps }: { steps: Step[] }) {
@@ -320,7 +346,7 @@ export default function Job({ id }: { id: string }) {
   const awaitingNaira = o?.status === 'quoted' && o?.naira?.status === 'open'; // the page turns into the live job when the naira lands
   // paid from a wallet a moment ago: the chain can be a block behind, so keep checking until the team starts
   const awaitingUsdc = o?.status === 'quoted' && !o?.naira && !!o?.escrow && ['Open', 'Funded'].includes(o.escrow.state);
-  const listening = active || awaitingNaira || awaitingUsdc || o?.status === 'delivered' || (o?.status === 'failed' && o.escrow?.state === 'Funded');
+  const listening = active || awaitingNaira || awaitingUsdc || o?.status === 'delivered' || o?.status === 'held' || (o?.status === 'failed' && o.escrow?.state === 'Funded');
   useEffect(() => {
     if (!listening) return;
     const es = new EventSource(`/api/events?order=${id}`);
@@ -403,10 +429,12 @@ export default function Job({ id }: { id: string }) {
             <h1 className="h2">{title}</h1>
             <div className="meta">Ordered {timeAgo(o.createdAt)} by {o.email}{o.demo && ' · demo mode: no real money moved'}</div>
           </div>
-          <span className={`badge ${o.status}`}><span className="dot" />{o.status === 'queued' ? 'starting' : o.status}</span>
+          <span className={`badge ${o.status}`}><span className="dot" />{o.status === 'queued' ? 'starting' : o.status === 'held' ? 'final check' : o.status}</span>
         </div>
         <Stepper o={o} />
       </div>
+
+      {o.status === 'held' && o.hold && <HoldPanel o={o} onUpdate={setO} />}
 
       {/* The stage: one thing at a time, whatever the job needs from you now */}
       {(o as any).private && !(o as any).unlocked ? (
@@ -436,6 +464,11 @@ export default function Job({ id }: { id: string }) {
           </div>
           <Progress startedAt={startedAt} etaMin={svc?.etaMin} steps={steps.length} />
           <p className="muted" style={{ fontSize: 13.5, margin: 0 }}>You can close this page. We'll email you when it's ready, and your decision waits here.</p>
+        </section>
+      ) : o.status === 'held' && !o.hold ? (
+        <section className="card pad stage">
+          <h3 className="t">Your work is in a final check</h3>
+          <p className="muted" style={{ margin: 0 }}>The team has finished it, and someone is giving it a last look before it reaches you. This page updates by itself, and we'll email you the moment it's ready. Nothing more to do on your side.</p>
         </section>
       ) : o.status === 'failed' ? (
         <section className="card pad stage">

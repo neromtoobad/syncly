@@ -43,7 +43,7 @@ export async function books() {
   const p = pnl(entries);
   const decided = orders.filter((o) => o.decision);
   const accepted = orders.filter((o) => o.decision?.kind === 'accepted');
-  const delivered = orders.filter((o) => o.runs.length && ['delivered', 'accepted', 'rejected', 'revision'].includes(o.status));
+  const delivered = orders.filter((o) => o.runs.length && ['held', 'delivered', 'accepted', 'rejected', 'revision'].includes(o.status));
   const toolCalls = entries.filter((e) => e.meta.kind === 'tool').length;
   const bondsPaid = orders.reduce((s, o) => s + (o.refund?.bondUsd ?? 0), 0);
 

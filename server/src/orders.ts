@@ -2,6 +2,7 @@
 // re-runs the service with the customer's note). Stored as data/orders/<id>.json.
 //
 //   quoted → (free | paid) → queued → running → delivered → accepted | revision → … | rejected
+//                                            ↘ held (the owner looks first) → delivered | queued (run again)
 //                                            ↘ failed (refund + bond)
 // Payment modes: 'promo' (first job free, no escrow), 'simulated' (demo mode only, clearly labelled),
 // 'escrow' (JobEscrow on Arc). An escrow order follows the chain: syncEscrow() reads the job's on-chain
@@ -18,12 +19,14 @@ import type { BusinessDetails } from './details.ts';
 import { CATALOG, SERVICES, findService } from './services/index.ts';
 import * as chain from './escrow.ts';
 import { emailDelivery, emailRelease, emailReferralEarned } from './mail.ts';
+import { emailHold } from './qa.ts';
+import { Job } from './job.ts';
 import { creditsOf, ownerOf, referralFor, referralLeftUsd, stillValid } from './referrals.ts';
 import { jobDir, makePreviews } from './release.ts';
 import { isPrivate } from './private.ts';
 import { blacklisted } from './payees.ts';
 
-export type OrderStatus = 'quoted' | 'queued' | 'running' | 'delivered' | 'revision' | 'accepted' | 'rejected' | 'failed' | 'declined' | 'expired';
+export type OrderStatus = 'quoted' | 'queued' | 'running' | 'held' | 'delivered' | 'revision' | 'accepted' | 'rejected' | 'failed' | 'declined' | 'expired';
 export type Order = {
   id: string;
   service: string;
@@ -41,6 +44,9 @@ export type Order = {
   runs: string[];
   revisionNote?: string;
   deliveredAt?: string;
+  // the reviewer still saw a problem a customer would notice: the work waits for the owner, unseen by the customer,
+  // and goes out as it is at releaseBy if the owner does nothing
+  hold?: { notes: string[]; at: string; releaseBy: string; outcome?: 'sent' | 'rerun'; by?: 'owner' | 'auto'; doneAt?: string };
   decision?: { kind: 'accepted' | 'rejected'; at: string; by: 'customer' | 'auto'; note?: string };
   refund?: { priceUsd: number; bondUsd: number; at: string; tx?: string };
   escrow?: {
@@ -156,7 +162,7 @@ function historyFor(service: string) {
 /** Free BOND cover: read from the vault when escrow is on; otherwise the policy number stands in (3 USDC). */
 function bondPoolFree(): number {
   if (chain.DEP) return chain.bondFreeUsd() ?? 0;
-  const open = listOrders().filter((o) => o.demo === DRY && o.payment?.mode !== 'promo' && ['queued', 'running', 'delivered', 'revision'].includes(o.status));
+  const open = listOrders().filter((o) => o.demo === DRY && o.payment?.mode !== 'promo' && ['queued', 'running', 'held', 'delivered', 'revision'].includes(o.status));
   return Math.max(0, 3 - open.reduce((s, o) => s + o.quote.bondUsd, 0));
 }
 /** Free jobs get 2 USDC of tools a week (a rolling 7 days, the CFO's planning period). */
@@ -247,9 +253,18 @@ async function run(o: Order) {
     saveOrder(fresh);
     return;
   }
-  await emailDelivery(job, o).catch(() => {}); // the Messenger emails the delivery (never fails the job)
   const fresh = getOrder(o.id)!;
   fresh.runs.push(job.id);
+  if (job.status === 'delivered' && job.hold) {
+    // a problem the customer would see survived the fix rounds: the owner looks first, the customer hears nothing yet
+    const releaseBy = holdUntil(fresh);
+    fresh.status = 'held';
+    fresh.hold = { notes: job.hold.notes, at: new Date().toISOString(), releaseBy };
+    saveOrder(fresh);
+    void emailHold(fresh, findService(fresh.service)?.name ?? fresh.service, job.hold.notes, releaseBy);
+    return;
+  }
+  if (job.status === 'delivered') await emailDelivery(job, o).catch(() => {}); // the Messenger emails the delivery (never fails the job)
   if (job.status === 'delivered') {
     fresh.status = 'delivered';
     fresh.deliveredAt = new Date().toISOString();
@@ -261,6 +276,49 @@ async function run(o: Order) {
   }
   saveOrder(fresh);
   if (fresh.escrow) void syncEscrow(fresh.id).catch((e) => console.error(`escrow ${fresh.id}: ${e.message}`));
+}
+
+// ---------------------------------------------------------------- the hold
+
+const HOLD_FREE_MS = 6 * 3600_000; // a job not paid through escrow waits at most 6 hours for the owner
+const HOLD_ESCROW_MARGIN_MS = 15 * 60_000; // an escrow job goes out 15 minutes before its delivery deadline
+
+/** When a held job goes to the customer by itself: before the escrow's delivery deadline (silence never costs the
+ *  customer their job), else after 6 hours. */
+function holdUntil(o: Order): string {
+  const at = o.escrow ? Math.max(Date.now() + 60_000, Date.parse(o.escrow.deliverBy) - HOLD_ESCROW_MARGIN_MS) : Date.now() + HOLD_FREE_MS;
+  return new Date(at).toISOString();
+}
+
+/** The held work goes to the customer as it is: delivered, emailed, and (escrow) submitted on-chain. */
+export async function sendHeld(o: Order, by: 'owner' | 'auto') {
+  if (o.status !== 'held' || !o.hold) throw new Error(`order is ${o.status}`);
+  const job = Job.load(o.runs[o.runs.length - 1]);
+  if (!job) throw new Error('the held job is missing');
+  o.status = 'delivered';
+  o.deliveredAt = new Date().toISOString();
+  o.hold = { ...o.hold, outcome: 'sent', by, doneAt: o.deliveredAt };
+  job.log('auditor', 'release', by === 'owner' ? 'the owner looked and sent it' : 'the owner did not answer in time; sent as it is');
+  saveOrder(o);
+  await emailDelivery(job, o).catch(() => {});
+  if (o.escrow) void syncEscrow(o.id).catch((e) => console.error(`escrow ${o.id}: ${e.message}`));
+  return getOrder(o.id)!;
+}
+
+/** The owner runs the held job again (free to the customer: it's our fix). It may be held again. */
+export function rerunHeld(o: Order) {
+  if (o.status !== 'held' || !o.hold) throw new Error(`order is ${o.status}`);
+  if (o.escrow && Date.now() > Date.parse(o.escrow.deliverBy) - 25 * 60_000) throw new Error('Too close to the delivery deadline to run it again: send it as it is.');
+  o.hold = { ...o.hold, outcome: 'rerun', by: 'owner', doneAt: new Date().toISOString() };
+  o.status = 'queued';
+  saveOrder(o);
+  void run(o);
+  return o;
+}
+
+/** Held jobs whose time is up go out as they are. */
+export function holdsDue() {
+  for (const o of listOrders()) if (o.status === 'held' && o.hold && Date.now() >= Date.parse(o.hold.releaseBy)) void sendHeld(o, 'auto').catch((e) => console.error(`hold ${o.id}: ${e.message}`));
 }
 
 export function decide(o: Order, kind: 'accept' | 'reject' | 'revise', note?: string, by: 'customer' | 'auto' = 'customer') {
@@ -461,7 +519,7 @@ export function syncEscrow(orderId: string, tx?: string) {
       o.status = 'rejected';
       o.decision = { kind: 'rejected', at, by: 'customer', note: o.pendingNote };
       o.refund = { priceUsd: o.quote.priceUsd, bondUsd: o.quote.bondUsd, at, tx: e.closeTx };
-    } else if (['failed', 'queued', 'running', 'revision'].includes(o.status) && c.state === 'Funded' && now > c.deliverBy) {
+    } else if (['failed', 'queued', 'running', 'revision', 'held'].includes(o.status) && c.state === 'Funded' && now > c.deliverBy) {
       // not delivered by the deadline (or the run died with the server): refund plus the bond
       e.closeTx = (await chain.refundLate(e.id)).hash;
       e.state = 'Refunded';

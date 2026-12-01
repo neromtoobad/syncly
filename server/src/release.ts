@@ -12,7 +12,7 @@ import { htmlToPng } from './browser.ts';
 import type { Order } from './orders.ts';
 
 /** The customer owns the files: accepted, or never paid through escrow (a free or demo job). */
-export const released = (o: Order) => o.status === 'accepted' || o.payment?.mode !== 'escrow';
+export const released = (o: Order) => o.status === 'accepted' || (o.payment?.mode !== 'escrow' && o.status !== 'held');
 /** Rejected, or refunded at the deadline: the work goes back with the money. */
 export const withdrawn = (o: Order) => o.status === 'rejected' || (o.status === 'failed' && !!o.refund);
 
