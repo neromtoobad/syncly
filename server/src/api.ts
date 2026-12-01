@@ -16,6 +16,7 @@ import { account, hasSeed } from './wallets.ts';
 import { bus, type SynclyEvent } from './bus.ts';
 import { CATALOG, findService } from './services/index.ts';
 import { cleanDetails, detailsBrief, type BusinessDetails } from './details.ts';
+import { hideContacts, hideContactsDeep, hideDetails, hideEventText } from './contacts.ts';
 import { MAX_BYTES, allowUpload, readUpload, saveUpload } from './uploads.ts';
 import { addPhoto, applyPatch, editLinkFor, editorView, previewHtml, publishPatch, rerenderAll, setDomain, slugForHost, sourceBySlug, sourceByToken, undoLast, type SiteSource } from './site/edit.ts';
 import { checkDomain, domainsOn, dropDomain } from './domains.ts';
@@ -229,7 +230,11 @@ const full = (o: Order, c?: any) => (!!c && isOwner(c)) || (released(o) && (!o.c
 const WHAT: Record<string, string> = { 'money-report': 'report', 'money-desk': 'report', 'get-found': 'report', 'get-customers': 'report', 'buy-smart': 'report', 'find-customers': 'list', 'ad-launch': 'campaign plan', 'ad-campaign': 'campaign plan' };
 
 /** The public shape of an order: runs expanded, email masked, live job progress attached. A private order without
- *  its key shows only its progress: no brief, details, step notes, findings or files. */
+ *  its key shows only its progress: no brief, details, step notes, findings or files. Anyone but the owner and the
+ *  customer on their keyed link sees contact details (emails, phone and WhatsApp numbers, account numbers) masked
+ *  in the brief, the details and the notes (contacts.ts). */
+// The escrow terms are JSON (specFor in orders.ts): masked field by field, so a number after an escaped newline is caught.
+const hideSpec = (spec: string) => { try { const t = JSON.stringify(hideContactsDeep(JSON.parse(spec))); return t === JSON.stringify(JSON.parse(spec)) ? spec : t; } catch { return hideContacts(spec); } };
 function view(id: string, c?: any) {
   const o = getOrder(id)!;
   const open = full(o, c);
@@ -244,7 +249,19 @@ function view(id: string, c?: any) {
   // the customer's own promo code, once they have accepted work (only on their keyed link)
   const mineView = o.status === 'accepted' && !!c && (isOwner(c) || (!!o.customerKey && sameSecret(keyOf(c), o.customerKey)));
   const refer = mineView ? (() => { const code = issueCode(o.email); return code ? { ...creditsOf(o.email), code } : null; })() : null;
-  const base = { ...o, hold: boss ? o.hold : undefined, refer, privateKey: undefined, customerKey: undefined, keyed: !!o.customerKey, details, email: mask(o.email), runs, live: liveJobs.get(o.id) ?? null, team: [...(findService(o.service)?.team ?? [])], released: open, withdrawn: withdrawn(o), private: !!o.privateKey, unlocked: unlocked(o, c) };
+  const whole = { ...o, hold: boss ? o.hold : undefined, refer, privateKey: undefined, customerKey: undefined, keyed: !!o.customerKey, details, email: mask(o.email), runs, live: liveJobs.get(o.id) ?? null, team: [...(findService(o.service)?.team ?? [])], released: open, withdrawn: withdrawn(o), private: !!o.privateKey, unlocked: unlocked(o, c) };
+  const own = boss || (!!c && !!o.customerKey && sameSecret(keyOf(c), o.customerKey));
+  const notes = (st: any[] | undefined) => st?.map((x) => ({ ...x, note: hideContacts(String(x.note ?? '')) }));
+  const base = own ? whole : {
+    ...whole, brief: hideContacts(o.brief), details: hideDetails(o.details),
+    revisionNote: o.revisionNote && hideContacts(o.revisionNote), pendingNote: o.pendingNote && hideContacts(o.pendingNote), codeNote: o.codeNote && hideContacts(o.codeNote),
+    decision: o.decision?.note ? { ...o.decision, note: hideContacts(o.decision.note) } : o.decision,
+    naira: o.naira ? { ...o.naira, checkoutUrl: '' } : o.naira, // the Bachs checkout opens with the customer's email filled in
+    runs: runs.map((r: any) => ({ ...r, brief: typeof r.brief === 'string' ? hideContacts(r.brief) : r.brief, steps: notes(r.steps), qa: r.qa?.notes ? { ...r.qa, notes: hideContacts(r.qa.notes) } : r.qa })),
+    live: whole.live ? { ...whole.live, steps: notes(whole.live.steps as any[]) } : null,
+    // the terms as hashed on Arc carry the brief; masked here, so the page says the hash is of the full text
+    escrow: o.escrow ? (() => { const spec = hideSpec(o.escrow!.spec); return { ...o.escrow!, spec, specMasked: spec !== o.escrow!.spec }; })() : o.escrow,
+  };
   if (unlocked(o, c)) return base;
   const quiet = (st: any[] = []) => st.map((x) => ({ ...x, note: '' }));
   return {
@@ -739,8 +756,8 @@ app.get('/api/cfo', async (c) => {
     decisions: log,
   });
 });
-app.get('/api/team', (c) => c.json(shown(c, team())));
-app.get('/api/replay', (c) => c.json({ mode: DRY ? 'demo' : 'live', orders: shown(c, replay(Math.min(20, Math.max(1, Number(c.req.query('limit')) || 6)), c.req.query('order') || undefined)) }));
+app.get('/api/team', (c) => c.json(shown(c, isOwner(c) ? team() : hideContactsDeep(team()))));
+app.get('/api/replay', (c) => c.json({ mode: DRY ? 'demo' : 'live', orders: ((x) => (isOwner(c) ? x : x.map((o) => ({ ...o, events: o.events.map(hideEventText) }))))(shown(c, replay(Math.min(20, Math.max(1, Number(c.req.query('limit')) || 6)), c.req.query('order') || undefined))) }));
 // Public: counts and Arc transactions. With the owner's key: the money figures too.
 app.get('/api/traction.md', (c) => {
   if (DRY) return c.text('Traction is only reported from live books.', 404);
@@ -767,7 +784,7 @@ bus.on('event', (e: SynclyEvent) => {
 app.get('/api/events', (c) =>
   streamSSE(c, async (stream) => {
     const only = c.req.query('order');
-    const send = (e: SynclyEvent) => { if (!only || e.orderId === only) void stream.writeSSE({ data: JSON.stringify(scrub(e)), event: e.type }); };
+    const send = (e: SynclyEvent) => { if (!only || e.orderId === only) void stream.writeSSE({ data: JSON.stringify(scrub(hideEventText(e))), event: e.type }); };
     bus.on('event', send);
     const ping = setInterval(() => void stream.writeSSE({ data: '{}', event: 'ping' }), 20_000);
     await new Promise<void>((resolve) => stream.onAbort(() => resolve()));

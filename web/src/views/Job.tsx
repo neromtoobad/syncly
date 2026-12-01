@@ -558,7 +558,7 @@ export default function Job({ id }: { id: string }) {
               {o.escrow && (
                 <details style={{ marginTop: 8 }}>
                   <summary style={{ cursor: 'pointer', fontSize: 14, fontWeight: 600 }}>The terms sealed on-chain</summary>
-                  <p className="muted" style={{ fontSize: 12.5, margin: '8px 0 6px' }}>keccak256 of this text is the job's specHash on Arc: <span className="mono" style={{ wordBreak: 'break-all' }}>{o.escrow.specHash}</span></p>
+                  <p className="muted" style={{ fontSize: 12.5, margin: '8px 0 6px' }}>{(o.escrow as any).specMasked ? 'Contact details are hidden here; keccak256 of the full text, on the customer\'s own link, is the job\'s specHash on Arc: ' : 'keccak256 of this text is the job\'s specHash on Arc: '}<span className="mono" style={{ wordBreak: 'break-all' }}>{o.escrow.specHash}</span></p>
                   <pre className="spec">{o.escrow.spec}</pre>
                 </details>
               )}
