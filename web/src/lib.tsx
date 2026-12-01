@@ -131,7 +131,7 @@ export type BooksSummary = {
   pnl: { revenue: number; tools: number; experts: number; guarantee: number; grossMargin: number; byVendor: Record<string, number>; bondsPaid: number; refunds: number };
 };
 export const SERVICE_NAME: Record<string, string> = {
-  "research-brief": "Market Research", "find-customers": "Find Customers", "money-report": "Money Report", "flyers": "Flyers & Price Lists", "local-business-finder": "Local Business Finder", "lead-list": "Lead List",
+  "research-brief": "Market Research", "find-customers": "Find Customers", "money-report": "Money Report", "flyers": "Flyers & Price Lists", "content-kit": "Content Kit", "local-business-finder": "Local Business Finder", "lead-list": "Lead List",
   "content-pack": "Social Media Posts", website: "Business Website", "motion-ad": "Promo Video", "video-ad": "Video Ad",
   "best-price": "Best Price Finder", "ai-answer-audit": "AI Answer Audit", "vendor-check": "Check Before You Pay",
   "ad-launch": "Ad Campaign", "product-photos": "Product Photos", "get-found": "Market & Google Report", "buy-smart": "Best Price & Seller Check",

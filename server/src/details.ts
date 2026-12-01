@@ -94,6 +94,7 @@ const RELEVANT: Record<string, (keyof BusinessDetails)[]> = {
   'ad-launch': ['promote', 'price', 'cta', 'whatsapp', 'phone', 'instagram', 'website', 'address', 'colour', 'notes', 'logo', 'photos', 'competitors', 'adGoal', 'adBudget', 'adPlatforms', 'audience', 'adResults'],
   'product-photos': ['product', 'uses', 'look', 'colour', 'notes', 'logo', 'photos', 'price', 'whatsapp'],
   'buy-smart': ['items', 'deliverTo', 'budget', 'condition', 'sellers', 'notes'],
+  'content-kit': ['product', 'promote', 'price', 'menu', 'cta', 'whatsapp', 'phone', 'instagram', 'website', 'address', 'tone', 'colour', 'notes', 'logo', 'photos'],
   flyers: ['flyerKind', 'promote', 'price', 'menu', 'cta', 'whatsapp', 'phone', 'instagram', 'website', 'address', 'colour', 'notes', 'logo', 'photos'],
   'money-report': ['statements', 'notes'],
 };
@@ -174,6 +175,11 @@ export function cleanDetails(raw: any, service = 'website'): BusinessDetails {
     // page beats "DM us"; the flyer falls back to DM or the website when there's none
     d.cta ??= d.whatsapp ? 'whatsapp' : d.phone ? 'call' : !d.instagram && !d.website ? 'visit' : undefined;
   }
+  if (service === 'content-kit') {
+    if (!d.whatsapp && !d.phone && !d.instagram && !d.website && !d.address) throw new Error('Add how customers should reach you: WhatsApp, phone, Instagram, website or address.');
+    if (!d.photos?.length && !d.instagram && !d.website) throw new Error('Upload 1 to 3 photos of what you sell, or add your Instagram so we can use your photos from there.');
+    d.cta ??= d.whatsapp ? 'whatsapp' : d.phone ? 'call' : !d.instagram && !d.website ? 'visit' : undefined;
+  }
   if (service === 'money-report' && !d.statements?.length) throw new Error('Upload your bank statement (PDF, CSV or screenshots).');
   if (service === 'ad-launch' && !d.adPlatforms?.length) d.adPlatforms = ['meta'];
   if (service === 'product-photos' && !d.uses?.length) d.uses = ['instagram', 'whatsapp'];
@@ -184,7 +190,7 @@ export function cleanDetails(raw: any, service = 'website'): BusinessDetails {
 /** The details as a readable brief: shown on the quote and the order, and hashed into the escrow terms. */
 export function detailsBrief(d: BusinessDetails, service: string): string {
   if (service === 'money-report') return `A money report for ${d.name} (${d.offer}) from ${d.statements?.length ?? 0} statement file${d.statements?.length === 1 ? '' : 's'}.${d.notes ? `\nWhat they want to know: ${d.notes}` : ''}`;
-  const what = ({ flyers: d.flyerKind === 'pricelist' ? 'A price list for' : d.flyerKind === 'announcement' ? 'An announcement flyer for' : 'A promo flyer for', website: 'A website for', 'content-pack': 'A content pack for', 'motion-ad': 'A motion ad for', 'video-ad': 'A video ad for', 'ai-answer-audit': 'An AI answer audit for', 'get-found': 'A market and Google report for', 'ad-launch': 'An ad campaign for', 'product-photos': 'Product photos for', 'buy-smart': 'Buying for' } as Record<string, string>)[service] ?? 'For';
+  const what = ({ flyers: d.flyerKind === 'pricelist' ? 'A price list for' : d.flyerKind === 'announcement' ? 'An announcement flyer for' : 'A promo flyer for', website: 'A website for', 'content-pack': 'A content pack for', 'motion-ad': 'A motion ad for', 'video-ad': 'A video ad for', 'ai-answer-audit': 'An AI answer audit for', 'get-found': 'A market and Google report for', 'ad-launch': 'An ad campaign for', 'product-photos': 'Product photos for', 'content-kit': 'A content kit for', 'buy-smart': 'Buying for' } as Record<string, string>)[service] ?? 'For';
   const GOAL: Record<string, string> = { messages: 'more WhatsApp or DM messages', sales: 'more sales on the website', calls: 'more phone calls', visits: 'more people visiting the shop', followers: 'more followers' };
   const ctaText = d.cta ? ({ whatsapp: `Order on WhatsApp ${d.whatsapp ?? d.phone ?? ''}`, call: `Call ${d.phone ?? d.whatsapp ?? ''}`, visit: `Visit us${d.address ? ` at ${d.address}` : ''}`, website: `Order at ${d.website ?? ''}`, dm: `DM us on Instagram @${d.instagram ?? ''}` } as const)[d.cta].trim() : undefined;
   const lines = [

@@ -15,6 +15,7 @@ import { buySmart } from './buy-smart.ts';
 import { findCustomers } from './find-customers.ts';
 import { moneyReport } from './money-report.ts';
 import { flyers } from './flyers.ts';
+import { contentKit } from './content-kit.ts';
 import type { Job } from '../job.ts';
 import type { BusinessDetails } from '../details.ts';
 
@@ -32,6 +33,7 @@ export const SERVICES: Record<string, Runnable> = {
   [findCustomers.id]: findCustomers,
   [moneyReport.id]: moneyReport,
   [flyers.id]: flyers,
+  [contentKit.id]: contentKit,
   [videoAd.id]: videoAd,
   [aiAnswerAudit.id]: aiAnswerAudit,
   [bestPrice.id]: bestPrice,
@@ -57,6 +59,13 @@ export const CATALOG = [
     youGet: ['A site in one of 7 designed themes, in a colour taken from your own photos, live at a link today', 'Your menu or prices, real Google reviews and your best photos (flyers are left out)', 'WhatsApp on every screen, live "open now" hours, map and directions', 'Every price and phone number checked against your sources; reviewed on a phone and a laptop', 'Search-ready, and the files to host anywhere with your own domain'],
     team: ['researcher', 'scout', 'reader', 'analyst', 'illustrator', 'auditor', 'messenger'],
     example: 'A website for Tolu’s Small Chops in Surulere, Lagos. WhatsApp 0803 555 0142, Instagram @tolussmallchops',
+  },
+  {
+    id: 'content-kit', name: 'Content Kit', dept: 'Marketing', live: true, priceUsd: 1, listedCostUsd: 0.75, etaMin: 5,
+    tagline: 'Product photos, a flyer and a week of designed posts with captions, all from 1–3 phone photos of what you sell.',
+    youGet: ['5 product shots from your own photos: 2 on pure white for Jumia and Jiji, 3 in real-life settings for Instagram, WhatsApp and TikTok', 'A flyer or price list for WhatsApp Status, an Instagram post and A4 print, with a QR code to your WhatsApp', '4 designed posts, each in feed and story size, set on your own product photos with your logo and how to order', '7 days of captions for Instagram, WhatsApp Status and TikTok/Facebook', 'Prices and claims only from your order form or your own Instagram captions, each one shown with where it came from', 'Every shot checked beside your photo and every design checked for cut-off or overlapping text before delivery'],
+    team: ['reader', 'analyst', 'illustrator', 'writer', 'auditor', 'messenger'],
+    example: 'A content kit for Tolu’s Small Chops: party trays from ₦25,000, order on WhatsApp 0803 555 0142',
   },
   {
     id: 'content-pack', name: 'Social Media Posts', dept: 'Marketing', live: true, priceUsd: 1, listedCostUsd: 1.1, etaMin: 3,

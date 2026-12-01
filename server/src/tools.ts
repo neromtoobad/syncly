@@ -229,6 +229,13 @@ export async function llm(
       job.log(agent, 'fallback', `${model.split('/')[1]} is down at its provider; the same step goes to ${alt.split('/')[1]}`);
       return llm(job, agent, messages, reason, { ...opts, model: alt, fallback: undefined, alt: null });
     }
+    // The connection dropped after the payment was signed: the same model is never asked twice (that could pay twice),
+    // but one new call to another provider's model keeps a paid job alive for a few cents instead of failing it.
+    if (alt && !(e instanceof SpendRefused) && /after the payment was signed/.test(String(e?.message ?? e)) && /fetch failed|ECONN|socket|timed? ?out|network/i.test(String(e?.message ?? e))) {
+      job.log(agent, 'fallback', `the connection to ${model.split('/')[1]} dropped mid-call; the same step goes once to ${alt.split('/')[1]}`);
+      await new Promise((r) => setTimeout(r, 4000));
+      return llm(job, agent, messages, reason, { ...opts, model: alt, fallback: undefined, alt: null });
+    }
     throw e;
   }
 }

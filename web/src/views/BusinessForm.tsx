@@ -45,7 +45,7 @@ const AD_GOALS: [string, string][] = [['messages', 'WhatsApp or DM messages'], [
 const AD_PLATFORMS: [string, string][] = [['meta', 'Instagram & Facebook'], ['tiktok', 'TikTok']];
 const USES: [string, string][] = [['instagram', 'Instagram'], ['whatsapp', 'WhatsApp catalogue & Status'], ['marketplace', 'Jumia, Jiji, Konga'], ['website', 'Website']];
 const LOOKS: [string, string][] = [['clean', 'Clean studio'], ['lifestyle', 'Real-life scenes'], ['bold', 'Bold colour']];
-type StepId = 'business' | 'contact' | 'links' | 'offer' | 'look' | 'content' | 'ad' | 'plan' | 'audit' | 'shots' | 'buy' | 'flyer' | 'statement';
+type StepId = 'business' | 'contact' | 'links' | 'offer' | 'look' | 'content' | 'ad' | 'plan' | 'audit' | 'shots' | 'buy' | 'flyer' | 'statement' | 'kit';
 const FLOWS: Record<string, { id: StepId; title: string }[]> = {
   website: [{ id: 'business', title: 'Your business' }, { id: 'contact', title: 'Contact & links' }, { id: 'offer', title: 'What you sell' }, { id: 'look', title: 'The look' }],
   'content-pack': [{ id: 'business', title: 'Your business' }, { id: 'links', title: 'Your accounts' }, { id: 'content', title: 'The content' }],
@@ -55,6 +55,7 @@ const FLOWS: Record<string, { id: StepId; title: string }[]> = {
   'get-found': [{ id: 'business', title: 'Your business' }, { id: 'audit', title: 'Your market' }],
   'buy-smart': [{ id: 'business', title: 'Your business' }, { id: 'buy', title: 'What to buy' }],
   flyers: [{ id: 'business', title: 'Your business' }, { id: 'flyer', title: 'The flyer' }],
+  'content-kit': [{ id: 'business', title: 'Your business' }, { id: 'kit', title: 'Photos & offer' }],
   'money-report': [{ id: 'business', title: 'Your business' }, { id: 'statement', title: 'Your statement' }],
 };
 const FLYER_KINDS: [string, string][] = [['promo', 'Promo flyer'], ['pricelist', 'Price list or menu'], ['announcement', 'Announcement']];
@@ -143,6 +144,7 @@ export default function BusinessForm({ service, onSubmit, busy, email, setEmail,
     plan: d.adPlatforms.length > 0, shots: d.photos.length > 0, buy: !!(d.items.trim() && !vagueItems(d.items) && (d.deliverTo.trim() || d.city.trim() || d.area.trim())),
     flyer: (d.flyerKind === 'pricelist' ? !!d.menu.trim() : !!d.promote.trim()) && !!(d.whatsapp.trim() || d.phone.trim() || d.instagram.trim() || d.website.trim() || d.address.trim()),
     statement: d.statements.length > 0,
+    kit: (d.photos.length > 0 || !!d.instagram.trim() || !!d.website.trim()) && !!(d.whatsapp.trim() || d.phone.trim() || d.instagram.trim() || d.website.trim() || d.address.trim()),
   };
   const why: Partial<Record<StepId, string>> = {
     business: service === 'get-found' ? 'Add the business name, what you sell, and the area or city.' : 'Add the business name and what you sell.',
@@ -150,6 +152,7 @@ export default function BusinessForm({ service, onSubmit, busy, email, setEmail,
     ad: !d.promote.trim() ? (['motion-ad', 'ad-launch'].includes(service) && service === 'motion-ad' ? 'Add your Instagram or website, or say what the ad is for.' : 'Say what the ad is for.') : 'Add the contact detail for your call to action.',
     flyer: d.flyerKind === 'pricelist' && !d.menu.trim() ? 'Add your items and prices.' : !d.promote.trim() && d.flyerKind !== 'pricelist' ? 'Say what the flyer is for.' : 'Add how customers reach you.',
     statement: 'Upload your bank statement.',
+    kit: !(d.photos.length > 0 || d.instagram.trim() || d.website.trim()) ? 'Add 1 to 3 photos of what you sell, or your Instagram.' : 'Add how customers reach you.',
     plan: 'Pick where the ads should run.', shots: 'Add at least one photo of the product.', buy: !d.items.trim() ? 'List what you want to buy.' : vagueItems(d.items) ? 'Name the product, e.g. "2 chest freezers, about 300 litres".' : 'Add where it should be delivered.',
   };
   const skip = (id: StepId) => saved && ((id === 'business' && valid.business) || (id === 'contact' && valid.contact));
@@ -190,7 +193,7 @@ export default function BusinessForm({ service, onSubmit, busy, email, setEmail,
     <div className="checks">{options.map(([v, l]) => <button type="button" key={v} className={`chip click${d[k] === v ? ' on' : ''}`} onClick={() => set(k, v)}>{l}</button>)}</div>
   );
   const notes = (hint: string) => <label className="field">Anything else <span className="hint">{hint}</span><textarea style={{ minHeight: 80 }} value={d.notes} onChange={(e) => set('notes', e.target.value)} /></label>;
-  const emailHint: Record<string, string> = { flyers: 'We send your flyers here.', 'money-report': 'We send the private link to your report here, and only here.', website: 'We send the finished site here.', 'content-pack': 'We send your content pack here.', 'motion-ad': 'We send your motion ad here.', 'ad-launch': 'We send your ads and the plan here.', 'product-photos': 'We send your photos here.', 'get-found': 'We send the report here.', 'buy-smart': 'We send the best offers and the seller checks here.' };
+  const emailHint: Record<string, string> = { flyers: 'We send your flyers here.', 'content-kit': 'We send your content kit here.', 'money-report': 'We send the private link to your report here, and only here.', website: 'We send the finished site here.', 'content-pack': 'We send your content pack here.', 'motion-ad': 'We send your motion ad here.', 'ad-launch': 'We send your ads and the plan here.', 'product-photos': 'We send your photos here.', 'get-found': 'We send the report here.', 'buy-smart': 'We send the best offers and the seller checks here.' };
 
   return (
     <div className="bform">
@@ -402,6 +405,25 @@ export default function BusinessForm({ service, onSubmit, busy, email, setEmail,
           {logoField('Optional. It goes at the top.')}
           {colourField('Choose for me')}
           {notes('Optional: words to use, things to leave out, a date it ends.')}
+        </div>
+      )}
+
+      {cur === 'kit' && (
+        <div className="form">
+          {photosField('1 to 3 clear photos of what you sell, in good light. They become your product shots, and every flyer and post is designed on them. No photo? Add your Instagram and we use yours.', 3)}
+          {text('product', 'What is in the photos?', 'Shea butter body cream, 250 ml jar', 'So the team knows exactly what must not change.')}
+          {text('promote', 'What should the posts push?', 'Weekend party trays, delivered across Lagos', 'Optional. One product, offer or service.')}
+          <div className="two-up">{text('price', 'Price to show', '₦25,000', 'Optional. Only prices you give (or your own Instagram captions) go on the designs.')}{text('whatsapp', 'WhatsApp number', '0803 555 0142', undefined, 'tel')}</div>
+          <label className="field">Price list <span className="hint">Optional, one per line, like “Party tray (20 guests) – ₦25,000”. With 3 or more lines your flyer becomes a price list.</span>
+            <textarea style={{ minHeight: 80 }} value={d.menu} onChange={(e) => set('menu', e.target.value)} placeholder={'Party tray (20 guests) – ₦25,000\nParty tray (50 guests) – ₦58,000\nPuff-puff (50 pieces) – ₦6,000'} />
+          </label>
+          <div className="field">How should people respond? {pick('cta', CTAS)}</div>
+          <div className="two-up">{text('instagram', 'Instagram', '@yourbusiness', 'We take your logo, colour and captions from it.')}{text('website', 'Website', 'yourbusiness.com', 'Optional.')}</div>
+          {text('address', 'Address', '14 Adelabu Street, Surulere', 'Optional.')}
+          {logoField('Optional. It goes on every design.')}
+          <div className="field">Voice {pick('tone', TONES.map((t) => [t, t]))}</div>
+          {colourField('Choose for me')}
+          {notes('Optional: words to use, things to leave out.')}
         </div>
       )}
 

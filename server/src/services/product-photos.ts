@@ -39,7 +39,7 @@ export type Answers = { same_product: string; text_same: string; colours_same: s
 type Photo = { n: number; src: Buffer; small: Buffer; fp?: Fingerprint; why?: string };
 type Shot = { n: number; use: Use; format: Format; scene: Scene; photo: Photo; tries: number; ok?: boolean; out?: Buffer; error?: boolean; firstError?: boolean; fails: string[]; first: string[]; notes: string[] };
 type About = { title: string; where: string; slug: string };
-type Colours = { brand: string; brandName: string; deep: string; deepName: string; tint: string; tintName: string };
+export type Colours = { brand: string; brandName: string; deep: string; deepName: string; tint: string; tintName: string };
 
 const TARGET_SHOTS = 8;
 const MAX_IMAGE_CALLS = 10; // first tries and remakes together
@@ -109,10 +109,10 @@ function scene(s: Shot, look: Look, sl: Slots, c: Colours): { text: string; chec
   return { text, check };
 }
 
-const QUALITY = 'A professional product photograph: photorealistic, true-to-life colours, light and shadows on the product that match the scene, the product in sharp focus.';
+export const QUALITY = 'A professional product photograph: photorealistic, true-to-life colours, light and shadows on the product that match the scene, the product in sharp focus.';
 
 /** Every prompt opens with this: the product exactly as the Analyst saw it. */
-function pin(fp: Fingerprint): string {
+export function pin(fp: Fingerprint): string {
   const words = fp.text.map((t) => t.trim()).filter((t) => t && !/^\[unreadable\]$/i.test(t)).slice(0, 12).map((t) => `"${t.slice(0, 80)}"`);
   const fuzzy = fp.text.some((t) => /unreadable/i.test(t));
   return [
@@ -128,7 +128,7 @@ function pin(fp: Fingerprint): string {
 // Settings and props when the stylist is unavailable, or its answer fails the checks.
 // Settings Nigerian customers know (owambe tables, Lagos kitchens and balconies, ankara, adire and aso-oke, calabash,
 // raffia, clay pots, rattan), not stock-photo cafés.
-const DEFAULT_SLOTS: Record<string, Slots> = {
+export const DEFAULT_SLOTS: Record<string, Slots> = {
   food: { surface: 'a dark wooden table with a woven raffia mat', backdrop: 'warm terracotta wall', setting: 'on an owambe party table beside gold-rimmed trays', setting2: 'on a Lagos kitchen counter in morning light', setting3: 'on a canopy party table at an outdoor celebration', surface2: 'a woven raffia mat', props: ['a small calabash bowl', 'a folded ankara napkin', 'fresh scotch bonnet peppers'] },
   drink: { surface: 'a light stone counter', backdrop: 'soft warm grey wall', setting: 'on a party table under a white canopy', setting2: 'on a sunny balcony table in the afternoon', setting3: 'in a bowl of ice at an outdoor party', surface2: 'a woven raffia mat', props: ['ice cubes in a small glass', 'a slice of lime', 'a red hibiscus flower'] },
   skincare: { surface: 'a pale stone slab', backdrop: 'warm off-white plaster', setting: 'on a dressing table beside a folded ankara headwrap', setting2: 'on a bathroom shelf beside a folded white towel', setting3: 'on a sunlit windowsill with palm leaf shadows', surface2: 'a folded linen cloth', props: ['raw shea butter in a small calabash', 'a sprig of aloe vera', 'a smooth pebble'] },
@@ -138,13 +138,13 @@ const DEFAULT_SLOTS: Record<string, Slots> = {
   home: { surface: 'a light oak sideboard', backdrop: 'warm white wall', setting: 'in a bright living room with rattan furniture', setting2: 'on a kitchen shelf beside clay pots', setting3: 'on a sideboard beside a woven basket', surface2: 'a woven raffia mat', props: ['a potted snake plant', 'a woven basket', 'a folded adire throw'] },
   other: { surface: 'a light wooden surface', backdrop: 'soft neutral grey', setting: 'on a clean shelf in a bright Lagos room', setting2: 'on a wooden table by a window', setting3: 'on a rattan side table in daylight', surface2: 'a woven raffia mat', props: ['a small potted snake plant'] },
 };
-const slotKey = (category: string, kind?: string) =>
+export const slotKey = (category: string, kind?: string) =>
   ({ food: 'food', drink: 'drink', skincare: 'skincare', haircare: 'skincare', beauty: 'skincare', fashion: 'fashion', jewellery: 'jewellery', electronics: 'electronics', home: 'home' } as Record<string, string>)[category]
   ?? ({ food: 'food', beauty: 'skincare', health: 'skincare', retail: 'home' } as Record<string, string>)[kind ?? ''] ?? 'other';
 
 // Nothing with writing, no people or animals, nothing that competes with the product.
 const BANNED = /\b(text|words?|letters?|writing|logos?|brands?|labels?|signs?|posters?|books?|magazines?|newspapers?|menus?|cards?|prices?|screens?|phones?|laptops?|tv|hands?|person|people|m[ae]n|wom[ae]n|child(ren)?|kids?|models?|faces?|animals?|cats?|dogs?)\b/i;
-function cleanSlots(raw: Partial<Slots>, base: Slots): Slots {
+export function cleanSlots(raw: Partial<Slots>, base: Slots): Slots {
   const ok = (v: unknown) => (typeof v === 'string' && v.trim().length >= 3 && v.length <= 80 && !BANNED.test(v) ? v.trim().replace(/[."]+$/, '') : undefined);
   const place = (v: unknown) => { const s = ok(v); return s && /^(on|in|at|beside|by|against|inside|under|near|among)\b/i.test(s) ? s : undefined; };
   const props = (Array.isArray(raw?.props) ? raw.props : []).map(ok).filter((p): p is string => !!p).slice(0, 3);
@@ -159,7 +159,7 @@ function colourName(h: string): string {
     : H < 165 ? 'green' : H < 215 ? 'teal' : H < 280 ? 'blue' : H < 320 ? 'purple' : L > 0.72 ? 'pink' : 'magenta';
   return `${L < 0.4 ? 'deep ' : L > 0.88 ? 'pale ' : L > 0.75 ? 'light ' : ''}${name}`;
 }
-const colours = (brand: string): Colours => { const p = palette(brand); return { brand, brandName: colourName(brand), deep: p.deep, deepName: colourName(p.deep), tint: p.tint, tintName: colourName(p.tint) }; };
+export const colours = (brand: string): Colours => { const p = palette(brand); return { brand, brandName: colourName(brand), deep: p.deep, deepName: colourName(p.deep), tint: p.tint, tintName: colourName(p.tint) }; };
 
 /** About 8 shots: the uses they asked for, in turn, then other uses if those run out. No two alike. */
 function plan(uses: Use[], photos: Photo[]): Shot[] {
@@ -190,7 +190,7 @@ function plan(uses: Use[], photos: Photo[]): Shot[] {
 
 // ---------- the Analyst's fingerprint and the Auditor's questions
 
-const ANALYST = `You study a small business owner's photo of a product they sell, so a designer can restage it without changing it. Describe only what you can see. Copy every piece of text on the product and its packaging exactly as printed (same spelling, capitals, numbers and symbols), one item per block of text, top to bottom; write [unreadable] for any part you cannot read with certainty. Never guess, and never correct a spelling. Reply JSON only:
+export const ANALYST = `You study a small business owner's photo of a product they sell, so a designer can restage it without changing it. Describe only what you can see. Copy every piece of text on the product and its packaging exactly as printed (same spelling, capitals, numbers and symbols), one item per block of text, top to bottom; write [unreadable] for any part you cannot read with certainty. Never guess, and never correct a spelling. Reply JSON only:
 {"product": what it is in one short phrase (e.g. "a 30 ml amber glass dropper bottle of face serum"),
  "count": how many of the product are in the photo,
  "text": [each block of printed text, exactly as printed],
@@ -206,7 +206,7 @@ const ANALYST = `You study a small business owner's photo of a product they sell
  "lit": "yes" if the light is good enough to see its true colours, else "no",
  "notes": anything else that matters, e.g. "strong glare across the label", or ""}`;
 
-const CHECKER = `You compare two pictures of a product. Image 1 is the owner's own photo. Image 2 is a new picture made from it for their shop. The owner's biggest fear is that their product was changed. Judge the product itself, not the background, and allow for different lighting. Reply JSON only:
+export const CHECKER = `You compare two pictures of a product. Image 1 is the owner's own photo. Image 2 is a new picture made from it for their shop. The owner's biggest fear is that their product was changed. Judge the product itself, not the background, and allow for different lighting. Reply JSON only:
 {"same_product": "yes"|"no": is image 2 the very same product (same item, same variant, same number of items)?,
  "text_same": "yes"|"no"|"unsure"|"none": is every bit of printed text on the product identical (words, spelling, numbers)? "none" if the product has no text, "unsure" if it is too small to read,
  "colours_same": "yes"|"no": are the product's colours the same?,
@@ -217,9 +217,9 @@ const CHECKER = `You compare two pictures of a product. Image 1 is the owner's o
  "scene_ok": "yes"|"no": does the scene in image 2 match the plan given?,
  "notes": one short line naming any difference you found, or ""}`;
 
-const QUESTIONS: (keyof Answers)[] = ['same_product', 'text_same', 'colours_same', 'shape_same', 'whole', 'added_marks', 'distorted'];
+export const QUESTIONS: (keyof Answers)[] = ['same_product', 'text_same', 'colours_same', 'shape_same', 'whole', 'added_marks', 'distorted'];
 
-function cleanFp(f: any): Fingerprint | undefined {
+export function cleanFp(f: any): Fingerprint | undefined {
   if (!f || typeof f.product !== 'string' || !f.product.trim()) return undefined;
   const list = (v: unknown, max: number) => (Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean).slice(0, max) : []);
   const str = (v: unknown, dflt: string) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 300) : dflt);
@@ -230,14 +230,14 @@ function cleanFp(f: any): Fingerprint | undefined {
     sharp: yn(f.sharp), whole: yn(f.whole), single: yn(f.single), big: yn(f.big), lit: yn(f.lit), notes: str(f.notes, ''),
   };
 }
-const unusable = (f: Fingerprint) =>
+export const unusable = (f: Fingerprint) =>
   f.whole === 'no' ? 'part of the product is cut off by the edge of the photo'
   : f.single === 'no' ? 'it shows several different products, so we could not tell which one to shoot'
   : f.sharp === 'no' ? "it is too blurry to see the product's details"
   : f.big === 'no' ? 'the product is too small in the photo' : undefined;
 
 /** Code decides from the answers. Anything other than a clear good answer fails, except unreadable small print. */
-function verdict(a: Partial<Answers>, white: boolean, whiteOk: boolean): { fails: string[]; notes: string[] } {
+export function verdict(a: Partial<Answers>, white: boolean, whiteOk: boolean): { fails: string[]; notes: string[] } {
   const v = (k: keyof Answers) => String(a[k] ?? '').trim().toLowerCase();
   const fails: string[] = [], notes: string[] = [];
   if (v('same_product') !== 'yes') fails.push('it did not look like the same product');
@@ -254,7 +254,7 @@ function verdict(a: Partial<Answers>, white: boolean, whiteOk: boolean): { fails
 }
 
 /** A look at images: the vision model, or the auditor's model if that seller is down. */
-async function see(job: Job, agent: Role, messages: Msg[], reason: string, maxTokens: number, used: Set<string>, dry: () => string): Promise<string> {
+export async function see(job: Job, agent: Role, messages: Msg[], reason: string, maxTokens: number, used: Set<string>, dry: () => string): Promise<string> {
   for (const model of [MODELS.vision, MODELS.auditor]) {
     try {
       const out = await llm(job, agent, messages, reason, { model, maxTokens, json: true, maxUsd: 0.06, dry });
@@ -271,8 +271,8 @@ async function see(job: Job, agent: Role, messages: Msg[], reason: string, maxTo
 // ---------- finishing on our own server (ffmpeg, free)
 
 const JPEG = ['-q:v', '2', '-frames:v', '1'];
-const fit = (buf: Buffer, max: number, q = 3) => ffmpeg({ in: buf }, (f, o) => ['-i', f.in, '-vf', `scale=w='min(${max},iw)':h='min(${max},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,format=yuvj420p`, '-q:v', String(q), '-frames:v', '1', o], 'jpg');
-const rgb = (img: Buffer, n: number) => ffmpeg({ in: img }, (f, o) => ['-i', f.in, '-vf', `scale=${n}:${n}:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-frames:v', '1', o], 'rgb');
+export const fit = (buf: Buffer, max: number, q = 3) => ffmpeg({ in: buf }, (f, o) => ['-i', f.in, '-vf', `scale=w='min(${max},iw)':h='min(${max},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,format=yuvj420p`, '-q:v', String(q), '-frames:v', '1', '-threads', '1', o], 'jpg');
+const rgb = (img: Buffer, n: number) => ffmpeg({ in: img }, (f, o) => ['-i', f.in, '-vf', `scale=${n}:${n}:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-frames:v', '1', '-threads', '1', o], 'rgb');
 const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)] ?? 255; };
 const dist = (p: number[], q: number[]) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) / 441.67; // 0..1, as ffmpeg's colorkey measures it
 
@@ -289,7 +289,7 @@ async function finish(img: Buffer, f: Format): Promise<{ buf: Buffer; whiteOk: b
  * (a colour key, not a curve), so the product's own colours stay exactly as made. If the background isn't
  * near-white, or the product touches an edge, it is only fitted and padded (never cropped), and the check fails it.
  */
-async function onWhite(img: Buffer, size: number): Promise<{ buf: Buffer; whiteOk: boolean }> {
+export async function onWhite(img: Buffer, size: number): Promise<{ buf: Buffer; whiteOk: boolean }> {
   const N = 200, px = await rgb(img, N), e = 6;
   const at = (x: number, y: number) => { const i = (y * N + x) * 3; return [px[i], px[i + 1], px[i + 2]]; };
   const ring: number[][] = [];
@@ -312,7 +312,7 @@ async function onWhite(img: Buffer, size: number): Promise<{ buf: Buffer; whiteO
   // never blow a small product up more than 1.6× (it would go soft)
   const scale = boxed ? `scale=w='min(${inner},iw*1.6)':h='min(${inner},ih*1.6)':force_original_aspect_ratio=decrease:flags=lanczos` : `scale=${size}:${size}:force_original_aspect_ratio=decrease:flags=lanczos`;
   const buf = await ffmpeg({ in: img }, (f, o) => ['-i', f.in, '-f', 'lavfi', '-i', `color=c=white:s=${size}x${size},format=rgb24`, '-filter_complex',
-    `[0:v]${key}${crop}${scale},format=rgba,pad=${size}:${size}:(ow-iw)/2:(oh-ih)/2:color=white@0[p];[1:v][p]overlay=format=rgb:shortest=1,setsar=1,format=yuvj420p`, ...JPEG, o], 'jpg');
+    `[0:v]${key}${crop}${scale},format=rgba,pad=${size}:${size}:(ow-iw)/2:(oh-ih)/2:color=white@0[p];[1:v][p]overlay=format=rgb:shortest=1,setsar=1,format=yuvj420p`, ...JPEG, '-threads', '1', o], 'jpg');
   return { buf, whiteOk };
 }
 

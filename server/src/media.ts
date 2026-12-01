@@ -18,7 +18,9 @@ import { fetchPublic } from './net.ts';
 const run = promisify(execFile);
 export const FFMPEG: string = (ffmpegPath as any).path;
 
-export const IMAGE_USD: Record<string, number> = { 'openai/gpt-image-1': 0.02, 'google/nano-banana': 0.05, 'openai/gpt-image-2': 0.06, 'google/nano-banana-pro': 0.1 };
+// BlockRun's quoted prices (checked 30 Nov 2026 from its unpaid 402 answer: Pro 0.1795, Nano Banana 0.0535 for an edit
+// or a generation). The per-call cap is 1.6x this, so a stale price here makes every call refused, not overpaid.
+export const IMAGE_USD: Record<string, number> = { 'openai/gpt-image-1': 0.02, 'google/nano-banana': 0.055, 'openai/gpt-image-2': 0.06, 'google/nano-banana-pro': 0.18 };
 export const VIDEO_USD_PER_S: Record<string, number> = { 'bytedance/seedance-1.5-pro': 0.098, 'bytedance/seedance-2.0-fast': 0.255, 'bytedance/seedance-2.0': 0.319, 'xai/grok-imagine-video': 0.05 };
 
 /** Fetch a finished file from a seller's URL (or a data URI), with a size limit. */

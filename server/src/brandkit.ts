@@ -289,7 +289,7 @@ function dryProfile(handle: string) {
 /** The brand kit's notes for the customer, as a section to append to a delivery. */
 export const headsUp = (notes: string[]) => (notes.length ? `\n\n## Heads up\n\n${notes.map((n) => `- ${n}`).join('\n')}` : '');
 
-export async function withBrandKit<T extends { name?: string; offer?: string; instagram?: string; website?: string; logo?: string; photos?: string[]; colour?: string; whatsapp?: string; phone?: string; cta?: string }>(job: Job, details: T | undefined, o: { photos?: number } = {}): Promise<{ d: T | undefined; text: string; notes: string[] }> {
+export async function withBrandKit<T extends { name?: string; offer?: string; instagram?: string; website?: string; logo?: string; photos?: string[]; colour?: string; whatsapp?: string; phone?: string; cta?: string }>(job: Job, details: T | undefined, o: { photos?: number } = {}): Promise<{ d: T | undefined; text: string; notes: string[]; kit?: BrandKit }> {
   if (!details || (!details.instagram && !details.website)) return { d: details, text: '', notes: [] };
   const d = { ...details };
   const wantPhotos = Math.max(0, (o.photos ?? 6) - (d.photos?.length ?? 0));
@@ -314,5 +314,5 @@ export async function withBrandKit<T extends { name?: string; offer?: string; in
   // nothing to brand it with: say so, so the customer knows why and how to fix it
   if (!d.logo && !d.photos?.length) kit.notes.push('We had no logo or photos to work with, so this uses your name and colours only. Upload your logo and a few photos in a revision and we remake it with them.');
   const text = [kit.siteLabels?.length && `Their website's sections and pictures: ${kit.siteLabels.join(', ')}`, kit.bio && `Their Instagram bio: ${kit.bio}`, kit.category && `Category: ${kit.category}`, kit.prices.length && `Prices in their posts: ${kit.prices.join(', ')}`, kit.captions.length && `Their recent posts say:\n${kit.captions.slice(0, 8).map((c) => `- ${c.replace(/\s+/g, ' ')}`).join('\n')}`].filter(Boolean).join('\n');
-  return { d, text, notes: kit.notes };
+  return { d, text, notes: kit.notes, kit };
 }

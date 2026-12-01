@@ -33,7 +33,7 @@ export const MAIL_BUDGET_USD = MAIL ? MAIL.sendUsd + Math.min(MAIL.inboxUsd, 0.1
 
 export const PUBLIC_URL = process.env.OUTLAY_PUBLIC_URL ?? 'https://hiresyncly.site';
 const SERVICE: Record<string, string> = {
-  'research-brief': 'Market Research', 'find-customers': 'Find Customers', 'money-report': 'Money Report', 'flyers': 'Flyers & Price Lists', 'local-business-finder': 'Local Business Finder', 'lead-list': 'Lead List',
+  'research-brief': 'Market Research', 'find-customers': 'Find Customers', 'money-report': 'Money Report', 'flyers': 'Flyers & Price Lists', 'content-kit': 'Content Kit', 'local-business-finder': 'Local Business Finder', 'lead-list': 'Lead List',
   'content-pack': 'Social Media Posts', website: 'Business Website', 'motion-ad': 'Promo Video', 'video-ad': 'Video Ad',
   'ai-answer-audit': 'AI Answer Audit', 'best-price': 'Best Price Finder', 'vendor-check': 'Check Before You Pay',
   'ad-launch': 'Ad Campaign', 'product-photos': 'Product Photos', 'get-found': 'Market & Google Report', 'buy-smart': 'Best Price & Seller Check',
