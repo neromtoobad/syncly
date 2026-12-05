@@ -7,13 +7,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { Address } from 'viem';
 import { connect, getProvider, hasWallet, short, usdcBalance, walletError, type EscrowCfg } from '@/wallet.ts';
 import { useApi } from '@/lib.tsx';
+import { UniswapPay } from './UniswapPay.tsx';
 
 const BRIDGE_FROM: [string, string][] = [['Base', 'Base'], ['Ethereum', 'Ethereum'], ['Arbitrum', 'Arbitrum'], ['Optimism', 'Optimism'], ['Polygon', 'Polygon'], ['Avalanche', 'Avalanche'], ['Linea', 'Linea'], ['Unichain', 'Unichain'], ['World_Chain', 'World Chain']];
 const SWAP_FROM: [string, string, string][] = [['Base', 'Base', 'ETH'], ['Ethereum', 'Ethereum', 'ETH'], ['Arbitrum', 'Arbitrum', 'ETH'], ['Optimism', 'Optimism', 'ETH'], ['Polygon', 'Polygon', 'POL'], ['Avalanche', 'Avalanche', 'AVAX']];
 const EXCHANGES = ['Binance', 'Bybit', 'OKX', 'Kraken', 'KuCoin', 'Gate', 'Bitget'];
 const STEP: Record<string, string> = { approve: 'Approved', burn: 'Sent', fetchAttestation: 'Confirmed by Circle', mint: 'Arrived on Arc', forward: 'Arrived on Arc', swap: 'Swapped' };
 
-type Tab = 'bridge' | 'swap' | 'card' | 'exchange';
+type Tab = 'bridge' | 'swap' | 'uniswap' | 'card' | 'exchange';
 type Step = { label: string; tx?: string; url?: string };
 type Kit = { kit: any; adapter: any };
 /** Plain transactions only: a normal approve, then the swap or burn, each confirmed in the wallet. Circle's kits
@@ -52,6 +53,7 @@ export function BringMoneyPanel({ cfg, need, onArrived }: { cfg: EscrowCfg; need
   const [copied, setCopied] = useState(false);
   const kitRef = useRef<Promise<Kit> | null>(null);
   const { data: ramp } = useApi<{ enabled: boolean; regions: string; methods: string[] }>('/api/onramp/config');
+  const { data: uni } = useApi<{ enabled: boolean }>('/api/uniswap');
   useEffect(() => setWallet(hasWallet()), []);
 
   const kit = () => (kitRef.current ??= loadKit().catch((e) => { kitRef.current = null; throw e; }));
@@ -66,7 +68,7 @@ export function BringMoneyPanel({ cfg, need, onArrived }: { cfg: EscrowCfg; need
 
   // a fresh estimate whenever the inputs change (after the wallet is connected)
   useEffect(() => {
-    if (!who || tab === 'exchange' || tab === 'card' || !(Number(amount) > 0)) { setEstimate(null); return; }
+    if (!who || tab === 'exchange' || tab === 'card' || tab === 'uniswap' || !(Number(amount) > 0)) { setEstimate(null); return; }
     let live = true;
     const t = setTimeout(async () => {
       try {
@@ -121,13 +123,18 @@ export function BringMoneyPanel({ cfg, need, onArrived }: { cfg: EscrowCfg; need
   const native = SWAP_FROM.find(([id]) => id === swapFrom)?.[2] ?? 'ETH';
   return (
     <div className="bm">
-      <div className="bm-tabs" role="tablist" style={{ gridTemplateColumns: `repeat(${ramp?.enabled ? 4 : 3}, 1fr)` }}>
-        {([['bridge', 'USDC on another chain'], ['swap', 'ETH or USDT'], ...(ramp?.enabled ? [['card', 'Card or bank']] : []), ['exchange', 'From an exchange']] as [Tab, string][]).map(([id, t]) => (
+      <div className="bm-tabs" role="tablist" style={{ gridTemplateColumns: `repeat(${3 + (ramp?.enabled ? 1 : 0) + (uni?.enabled ? 1 : 0)}, 1fr)` }}>
+        {([['bridge', 'USDC on another chain'], ['swap', 'ETH or USDT'], ...(uni?.enabled ? [['uniswap', 'Any token on Base']] : []), ...(ramp?.enabled ? [['card', 'Card or bank']] : []), ['exchange', 'From an exchange']] as [Tab, string][]).map(([id, t]) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); setErr(null); setDone(null); }}>{t}</button>
         ))}
       </div>
       {who && <div className="bm-bal"><span className="mono">{short(who)}</span><span>{arcBal === null ? '…' : `${fmt(arcBal)} USDC on Arc`}{need ? ` · this payment needs ${fmt(need)}` : ''}</span></div>}
-      {tab === 'card' ? <CardOnramp who={who} regions={ramp?.regions ?? 'the US, UK and EU'} connect={ensureWho} onSettled={() => { if (who) void refresh(who); onArrived?.(); }} /> : tab === 'exchange' ? <Exchanges who={who} onConnect={() => void ensureWho().catch((e) => setErr(walletError(e)))} /> : (
+      {tab === 'uniswap' ? (
+        <>
+          <UniswapPay who={who} connect={ensureWho} onError={setErr} onSwapped={(usdc) => { setFrom('Base'); setAmount(fmt(Math.floor(usdc * 100) / 100)); setTab('bridge'); setErr(null); }} />
+          {err && <div className="error">{err}</div>}
+        </>
+      ) : tab === 'card' ? <CardOnramp who={who} regions={ramp?.regions ?? 'the US, UK and EU'} connect={ensureWho} onSettled={() => { if (who) void refresh(who); onArrived?.(); }} /> : tab === 'exchange' ? <Exchanges who={who} onConnect={() => void ensureWho().catch((e) => setErr(walletError(e)))} /> : (
         <>
           <div className="bm-row">
             {tab === 'bridge' ? (
