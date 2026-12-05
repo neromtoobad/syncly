@@ -81,7 +81,7 @@ Never cut: live-resolving names with real records, one real Uniswap swap on Base
 
 ## Rules we must meet
 
-- **Before vs new:** tag `agentic-markets-start` on the last commit before hacking began (`aa2dafe`, Nov 13). The README gets a "Built at Agentic Markets" section with the diff link from that tag.
+- **Before vs new:** tag `agentic-markets-start` on the last commit before hacking began (`51b48b2`, Dec 1). The README gets a "Built at Agentic Markets" section with the diff link from that tag.
 - **Small commits** on the branch, no single dump.
 - **AI use** written in the README (which files and how), and this plan stays in the repo as the planning artifact. Commits carry no AI attribution lines.
 - **ENS:** names resolve on Sepolia or mainnet, nothing hard-coded, a working live link (a video alone fails).
