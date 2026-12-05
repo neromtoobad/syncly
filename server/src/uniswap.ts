@@ -9,11 +9,13 @@ const KEY = () => process.env.UNISWAP_API_KEY?.trim();
 export const UNI_CHAIN = 8453; // Base
 export const UNI_USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 export const uniswapEnabled = () => !!KEY();
+// Uniswap's agent attribution: an AI-agent-built integration, but every swap is the customer's own decision.
+const AGENT_INFO = JSON.stringify({ decision_origin: 'human_mediated', integration_name: 'syncly-pay-any-token', version: '1.0.0' });
 
 async function post(path: string, body: unknown) {
   const r = await fetch(`${API}${path}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json', 'x-api-key': KEY()!, 'x-universal-router-version': '2.0' },
+    headers: { 'content-type': 'application/json', accept: 'application/json', 'x-api-key': KEY()!, 'x-agent-info': AGENT_INFO },
     body: JSON.stringify(body),
   });
   const text = await r.text();

@@ -87,6 +87,7 @@ export async function swapToUsdc(t: Token, amount: string, who: Address, onStep:
   }
   // quote again right before signing so the price is fresh
   const q = (await quoteToUsdc(t, amount, who)).raw;
+  if (!['CLASSIC', 'WRAP', 'UNWRAP'].includes(q?.routing)) throw new Error(`Uniswap offered a ${q?.routing ?? 'different'} route, which this checkout doesn't send. Try another amount.`);
   let signature: Hex | undefined;
   if (q.permitData) {
     onStep('sign');
