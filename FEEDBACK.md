@@ -15,7 +15,7 @@ Written while adding "pay with any token on Base" to Syncly at ETHGlobal Agentic
 - **`permitData` has no `primaryType`.** viem's `signTypedData` requires one, so we pick the first key of `types` that isn't `EIP712Domain`. The docs warn that some libraries need extra fields; returning `primaryType` next to `domain`, `types` and `values` would remove the guess for everyone.
 - **Several flows behind one `/quote`.** The next call depends on `routing` (`/swap`, `/order`, or `/plan` for `CHAINED`). For a checkout that only wants "a transaction to send", we restrict `protocols` to `V2`, `V3`, `V4` and refuse any other routing. A one-line "if you only want a transaction, do this" in the quickstart would save a read of the routing page.
 - **A key is needed even for a quote.** A keyless, low-rate quote endpoint would make the first minutes at a hackathon faster; we wrote the whole flow before we could see a real quote.
-- **CORS is allow-listed**, so a browser page can't call the API (or read `x-agent-info-status`) directly. That's the right call for keys, but a sentence near the top of the integration guide saying "call it from your server" would have saved us a detour.
+- **CORS is allow-listed**, so a browser page can't call the API (or read `x-agent-info-status`) directly. That's the right call for keys, but a sentence near the top of the integration guide saying "call it from your server" would help people who start in the browser.
 
 ## What we'd like next
 
