@@ -35,6 +35,7 @@ import { decisions as cfoDecisions, verifyLog } from './cfo/log.ts';
 import { tractionReport } from './traction.ts';
 import { agentsView, agentView } from './ens/view.ts';
 import { startEnsSync, syncEns } from './ens/sync.ts';
+import { UNI_CHAIN, UNI_USDC, checkApproval, quote as uniQuote, swap as uniSwap, uniswapEnabled } from './uniswap.ts';
 import { chat, chatLog } from './chat.ts';
 import { approveBill, booksCsv, cancelDoc, confirmBusiness, createBill, createInvoice, desk, getDoc, payConfig, payTick, payWatchlist, publicDoc, registerBusiness, reportFor, syncPaid } from './pay.ts';
 import { vendorPayees } from './payees.ts';
@@ -768,6 +769,27 @@ app.post('/api/agents/sync', async (c) => {
   if (!isOwner(c)) return c.json({ error: 'owner only' }, 401);
   return c.json(await syncEns());
 });
+// Pay with any token on Base: the Uniswap Trading API, proxied so the key stays here.
+const uniHits = new Map<string, number[]>();
+const uniAllowed = (c: any) => {
+  const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+  const now = Date.now();
+  if (uniHits.size > 5000) uniHits.clear();
+  const recent = (uniHits.get(ip) ?? []).filter((t) => now - t < 60_000);
+  recent.push(now);
+  uniHits.set(ip, recent);
+  return recent.length <= 30;
+};
+const uniRoute = (fn: (b: any) => Promise<any>) => async (c: any) => {
+  if (!uniswapEnabled()) return c.json({ error: 'Paying with other tokens is switched off right now' }, 503);
+  if (!uniAllowed(c)) return c.json({ error: 'Too many quotes, try again in a minute' }, 429);
+  try { return c.json(await fn(await c.req.json())); }
+  catch (e: any) { return c.json({ error: e.message ?? 'Uniswap error', detail: e.body }, e.status && e.status < 500 ? e.status : 502); }
+};
+app.get('/api/uniswap', (c) => c.json({ enabled: uniswapEnabled(), chainId: UNI_CHAIN, usdc: UNI_USDC }));
+app.post('/api/uniswap/check_approval', uniRoute(checkApproval));
+app.post('/api/uniswap/quote', uniRoute(uniQuote));
+app.post('/api/uniswap/swap', uniRoute(uniSwap));
 app.get('/api/team', (c) => c.json(shown(c, isOwner(c) ? team() : hideContactsDeep(team()))));
 app.get('/api/replay', (c) => c.json({ mode: DRY ? 'demo' : 'live', orders: ((x) => (isOwner(c) ? x : x.map((o) => ({ ...o, events: o.events.map(hideEventText) }))))(shown(c, replay(Math.min(20, Math.max(1, Number(c.req.query('limit')) || 6)), c.req.query('order') || undefined))) }));
 // Public: counts and Arc transactions. With the owner's key: the money figures too.
