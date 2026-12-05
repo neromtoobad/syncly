@@ -33,6 +33,8 @@ import { escrowConfig, refreshBondFree } from './escrow.ts';
 import { MODE as CFO_MODE, POLICY as CFO_POLICY, freshSnapshot, reclaimSurplus, startTreasury, teamShortfall, tick as cfoTick } from './cfo/treasury.ts';
 import { decisions as cfoDecisions, verifyLog } from './cfo/log.ts';
 import { tractionReport } from './traction.ts';
+import { agentsView, agentView } from './ens/view.ts';
+import { startEnsSync, syncEns } from './ens/sync.ts';
 import { chat, chatLog } from './chat.ts';
 import { approveBill, booksCsv, cancelDoc, confirmBusiness, createBill, createInvoice, desk, getDoc, payConfig, payTick, payWatchlist, publicDoc, registerBusiness, reportFor, syncPaid } from './pay.ts';
 import { vendorPayees } from './payees.ts';
@@ -756,6 +758,16 @@ app.get('/api/cfo', async (c) => {
     decisions: log,
   });
 });
+// Agents' ENS identities (ens/): every agent is a subname of hiresyncly.eth whose records the CFO keeps current.
+app.get('/api/agents', async (c) => c.json(await agentsView()));
+app.get('/api/agents/:role', async (c) => {
+  const v = await agentView(c.req.param('role'));
+  return v ? c.json(v) : c.json({ error: 'no such agent' }, 404);
+});
+app.post('/api/agents/sync', async (c) => {
+  if (!isOwner(c)) return c.json({ error: 'owner only' }, 401);
+  return c.json(await syncEns());
+});
 app.get('/api/team', (c) => c.json(shown(c, isOwner(c) ? team() : hideContactsDeep(team()))));
 app.get('/api/replay', (c) => c.json({ mode: DRY ? 'demo' : 'live', orders: ((x) => (isOwner(c) ? x : x.map((o) => ({ ...o, events: o.events.map(hideEventText) }))))(shown(c, replay(Math.min(20, Math.max(1, Number(c.req.query('limit')) || 6)), c.req.query('order') || undefined))) }));
 // Public: counts and Arc transactions. With the owner's key: the money figures too.
@@ -815,6 +827,7 @@ async function escrowTick() {
 setTimeout(escrowTick, 2000);
 startTreasury();
 startScreening(() => [...payWatchlist(), ...vendorPayees()]);
+startEnsSync();
 setInterval(escrowTick, 15_000);
 // link each live receipt to its on-chain settlement once Circle Gateway has batched it
 const settle = () => void resolveSettlements().then((n) => n && console.log(`settled ${n} receipts on Arc`)).catch(() => {});
