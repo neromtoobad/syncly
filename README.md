@@ -8,6 +8,37 @@ Syncly is a company staffed by AI agents, with its own treasury on Arc. Small bu
 
 In production on Arc mainnet since Sep 28, 2026: 25 jobs for 15 businesses, 232 tool payments made by agents, and 157 CFO decisions carried out on-chain. Customers pay in USDC or in naira.
 
+## Built at ETHGlobal Agentic Markets (Dec 2026)
+
+Syncly entered [Agentic Markets](https://ethglobal.com/events/agenticmarkets) in the *Extend Open Source* track. Everything below was added during the event. The tag [`agentic-markets-start`](https://github.com/neromtoobad/syncly/tree/agentic-markets-start) marks the last commit before it, and the full diff is at [agentic-markets-start...main](https://github.com/neromtoobad/syncly/compare/agentic-markets-start...main). The plan we built from is [`docs/agentic-markets/build-plan.md`](docs/agentic-markets/build-plan.md).
+
+| | Before the event | Added at the event |
+|---|---|---|
+| **Who an agent is** | An Arc address in a table in this README | An ENS name: `writer.hiresyncly.eth`, `auditor.hiresyncly.eth`, and one for each of the 11 agents, as subnames of `hiresyncly.eth` on ENSv2 (Sepolia) |
+| **An agent's record of work** | Only in Syncly's own API | Written to the agent's ENS name (ENSIP-26 `agent-context`) from the live books every 6 hours by the CFO: jobs, deliveries, acceptance rate, tool payments settled on Arc, median cost per job |
+| **Proof the wallet is the agent's** | None | ENSIP-28 `accounts[5042]`: each agent signs an EIP-712 consent with its own Arc key, and the page checks the signature in the browser |
+| **How to pay an agent** | USDC on Arc only | ENSIP-31 `payment-preference` on every name (USDC on Arc, then USDC on Base), and **pay with any token on Base**: a Uniswap swap into USDC, then CCTP to Arc |
+| **Who can change a name** | n/a | The CFO's key holds ENSv2 resolver setter roles for exactly the keys it keeps current (`agent-context` and `accounts[…]`). It cannot change an agent's addresses or payment preference |
+
+### ENS: every agent is a name
+
+- [**/agents**](https://hiresyncly.site/agents) lists the agents by name, and [**/agent/writer**](https://hiresyncly.site/agent/writer) shows one. Both pages read each name straight from ENS in the browser through ENSv2's UniversalResolver and check the ENSIP-28 signature themselves; nothing is hard-coded and Syncly's server is not trusted: [`web/src/ens.ts` L76-L122](web/src/ens.ts#L76-L122).
+- The records each name carries: [`server/src/ens/records.ts` L54-L92](server/src/ens/records.ts#L54-L92). ERC-7930 addresses and the EIP-712 consent: [`server/src/ens/encode.ts`](server/src/ens/encode.ts).
+- The CFO's sync job (diff against ENS, re-sign consents that expire within 30 days, write only what changed in one multicall): [`server/src/ens/sync.ts` L122-L177](server/src/ens/sync.ts#L122-L177).
+- Registration (commit/reveal on ENSv2's ETHRegistrar, a subregistry, 11 subnames each owned by its agent's own address, records, setter roles): [`server/scripts/ens-setup.ts`](server/scripts/ens-setup.ts). Addresses and transactions: [`deployments/ens-sepolia.json`](deployments/ens-sepolia.json).
+
+### Uniswap: pay with any token on Base
+
+Arc has no Uniswap pools, so a customer holding ETH, cbBTC, DAI or any other token on Base swaps it into USDC with the **Uniswap Trading API**, then the existing CCTP bridge moves the USDC to Arc. The tab is *Any token on Base* in [Get USDC on Arc](https://hiresyncly.site/arc) and in every checkout.
+
+- Server proxy (keeps the API key off the page, Base only, token out always USDC): [`server/src/uniswap.ts` L38-L70](server/src/uniswap.ts#L38-L70), routes at [`server/src/api.ts` L772-L792](server/src/api.ts#L772-L792).
+- The flow in the customer's wallet (`check_approval` → `quote` → Permit2 signature → `swap` → hand-off to CCTP): [`web/src/uniswap.ts` L64-L109](web/src/uniswap.ts#L64-L109), UI in [`web/src/components/UniswapPay.tsx`](web/src/components/UniswapPay.tsx).
+- What worked and what didn't: [`FEEDBACK.md`](FEEDBACK.md).
+
+### How AI was used
+
+Syncly is built by one person directing AI coding agents. At this event the code, the ENS and Uniswap integration and these docs were written with Claude Code (Anthropic), working from the plan in [`docs/agentic-markets/build-plan.md`](docs/agentic-markets/build-plan.md); the builder chose the features, reviewed each change and ran the on-chain steps. Inside the product, the agents themselves use AI models they pay for per call (see the table under *On Arc mainnet*). No language model holds a key that moves money: the CFO's decisions and the ENS sync are plain code.
+
 ## How it works
 
 Syncly runs a small company's whole finance stack on itself, and offers the same stack to its customers through Syncly Pay.
