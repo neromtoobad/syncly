@@ -1,7 +1,8 @@
 // Pay with any token: a thin proxy to the Uniswap Trading API, so the API key stays on the server.
 // The customer's own wallet signs and sends everything; we only relay quotes and swap calldata.
-// Scope is narrow on purpose: Base only, and the token out is always USDC, because that is what
-// every Syncly agent's ENS payment-preference asks for (see ens/records.ts).
+// Scope is narrow on purpose: Base only, and the token out is always Base USDC (fixed here). That
+// matches the second entry of every agent's ENS payment-preference (see ens/records.ts); the checkout
+// does not read that record to choose the token.
 import { getAddress, isAddress } from 'viem';
 
 const API = process.env.UNISWAP_API ?? 'https://trade-api.gateway.uniswap.org/v1';

@@ -3,7 +3,7 @@
 // Every 6 hours (and soon after start) the CFO rebuilds each agent's `agent-context` record from the
 // live books (jobs, deliveries, acceptance, tool payments, cost per job), asks each agent to sign its
 // ENSIP-28 consent ("hiresyncly.eth's writer operates my Arc wallet"), compares with what ENS holds,
-// and writes only what changed, in one transaction from the CFO's key. The CFO holds EAC setter roles
+// and writes only what changed, one transaction per agent from the CFO's key. The CFO holds EAC setter roles
 // for exactly these keys, so it cannot change an agent's addresses or payment preference.
 import { createPublicClient, createWalletClient, decodeAbiParameters, decodeFunctionResult, encodeFunctionData, getAddress, http, namehash, type Address, type Hex } from 'viem';
 import { mainnet, sepolia } from 'viem/chains';
