@@ -12,6 +12,17 @@ In production on Arc mainnet since Sep 28, 2026: 25 jobs for 15 businesses, 232 
 
 Syncly entered [Agentic Markets](https://ethglobal.com/events/agenticmarkets) in the *Extend Open Source* track. Everything below was added during the event. The tag [`agentic-markets-start`](https://github.com/neromtoobad/syncly/tree/agentic-markets-start) marks the last commit before it, and the full diff is at [agentic-markets-start...main](https://github.com/neromtoobad/syncly/compare/agentic-markets-start...main). The plan we built from is [`docs/agentic-markets/build-plan.md`](docs/agentic-markets/build-plan.md).
 
+### For judges: check it in 2 minutes (no wallet needed)
+
+| Do this | You see |
+|---|---|
+| Open [hiresyncly.site/agents](https://hiresyncly.site/agents) | 11 agents listed by ENS name, each read from Ethereum mainnet in your browser |
+| Open [hiresyncly.site/agent/writer](https://hiresyncly.site/agent/writer), then *Show the raw record* | The writer's wallet, its payment preference, its work stats from `agent-context`, and "signed by that wallet": the page checked the ENSIP-28 signature itself |
+| Type `auditor.hiresyncly.eth` in the box on /agents | The same, found by name |
+| Open [app.ens.domains/hiresyncly.eth](https://app.ens.domains/hiresyncly.eth) | The same records in ENS's own app |
+| Open [hiresyncly.site/arc](https://hiresyncly.site/arc), tab *Any token on Base* | A live Uniswap quote into USDC (connect a wallet to see it) |
+| Open the [swap on basescan](https://basescan.org/tx/0x18b2945894ef3751a5e15dc818e70c1403144fb8f04bcf0a51e7de50645e6cfd) | 0.002 ETH → 2.78 USDC through the Universal Router, sent from that page |
+
 | | Before the event | Added at the event |
 |---|---|---|
 | **Who an agent is** | An Arc address in a table in this README | An ENS name: `writer.hiresyncly.eth`, `auditor.hiresyncly.eth`, and one for each of the 11 agents, as subnames of `hiresyncly.eth` on ENSv2, on Ethereum mainnet |
