@@ -67,6 +67,14 @@ export function decodePaymentPreference(hex: Hex): { chainId: number; token: Add
   return out;
 }
 
+/** Where a name asks to be paid (ENSIP-31 `payment-preference`), read from ENS in the browser.
+ *  `[]` when the record is missing; null when ENS could not be read. */
+export async function readPaymentPreference(c: EnsCfg, name: string): Promise<{ chainId: number; token: Address | null }[] | null> {
+  const r = await resolveCall(c, name, 'data', ['payment-preference']);
+  if (!r) return null;
+  return r.value && r.value !== '0x' ? decodePaymentPreference(r.value as Hex) : [];
+}
+
 export type AgentIdentity = {
   name: string;
   resolver: Address | null;

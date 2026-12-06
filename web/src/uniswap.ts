@@ -60,18 +60,21 @@ export async function ensureBase() {
 
 export type Quote = { raw: any; usdcOut: number; gasUsd: number | null; route: string };
 
-/** What the customer would get in USDC on Base for `amount` of `t`. */
-export async function quoteToUsdc(t: Token, amount: string, who: Address): Promise<Quote> {
-  const q = await api('/quote', { tokenIn: t.address, amount: parseUnits(amount, t.decimals).toString(), swapper: who });
-  const out = q?.quote?.output?.amount ?? q?.quote?.amountOut ?? '0';
+/** The token the payee asked for on Base, from its ENS payment-preference; USDC if that record isn't readable. */
+export const USDC_BASE: Token = { symbol: 'USDC', address: BASE_USDC, decimals: 6 };
+
+/** What the customer would get in `out` (the payee's token on Base) for `amount` of `t`. */
+export async function quoteToUsdc(t: Token, amount: string, who: Address, out: Token = USDC_BASE): Promise<Quote> {
+  const q = await api('/quote', { tokenIn: t.address, tokenOut: out.address, amount: parseUnits(amount, t.decimals).toString(), swapper: who });
+  const got = q?.quote?.output?.amount ?? q?.quote?.amountOut ?? '0';
   const route = (q?.quote?.route?.[0] ?? []).map((p: any) => p?.type).filter(Boolean).join(' → ') || q?.routing || 'Uniswap';
-  return { raw: q, usdcOut: Number(formatUnits(BigInt(out), 6)), gasUsd: q?.quote?.gasFeeUSD != null ? Number(q.quote.gasFeeUSD) : null, route };
+  return { raw: q, usdcOut: Number(formatUnits(BigInt(got), out.decimals)), gasUsd: q?.quote?.gasFeeUSD != null ? Number(q.quote.gasFeeUSD) : null, route };
 }
 
 export type SwapStep = 'approve' | 'approving' | 'sign' | 'swap' | 'swapping';
 
 /** The whole swap, from the customer's wallet: approve Permit2 if needed, sign the permit, send the swap. */
-export async function swapToUsdc(t: Token, amount: string, who: Address, onStep: (s: SwapStep, tx?: Hex) => void): Promise<{ tx: Hex; usdc: number }> {
+export async function swapToUsdc(t: Token, amount: string, who: Address, onStep: (s: SwapStep, tx?: Hex) => void, out: Token = USDC_BASE): Promise<{ tx: Hex; usdc: number }> {
   await ensureBase();
   const wallet = baseWallet(who);
   const raw = parseUnits(amount, t.decimals).toString();
@@ -86,7 +89,7 @@ export async function swapToUsdc(t: Token, amount: string, who: Address, onStep:
     }
   }
   // quote again right before signing so the price is fresh
-  const q = (await quoteToUsdc(t, amount, who)).raw;
+  const q = (await quoteToUsdc(t, amount, who, out)).raw;
   if (!['CLASSIC', 'WRAP', 'UNWRAP'].includes(q?.routing)) throw new Error(`Uniswap offered a ${q?.routing ?? 'different'} route, which this checkout doesn't send. Try another amount.`);
   let signature: Hex | undefined;
   if (q.permitData) {
@@ -99,11 +102,11 @@ export async function swapToUsdc(t: Token, amount: string, who: Address, onStep:
   const tx = s?.swap;
   if (!tx?.to || !tx?.data || tx.data === '0x') throw new Error('Uniswap returned no swap to send. Try again.');
   onStep('swap');
-  const before = await balanceOf({ symbol: 'USDC', address: BASE_USDC, decimals: 6 }, who);
+  const before = await balanceOf(out, who);
   const hash = await wallet.sendTransaction({ to: tx.to, data: tx.data, value: BigInt(tx.value ?? 0), ...(tx.gasLimit ? { gas: BigInt(tx.gasLimit) } : {}) });
   onStep('swapping', hash);
   const r = await basePub.waitForTransactionReceipt({ hash });
   if (r.status !== 'success') throw new Error('The swap reverted on Base (the price moved). Your tokens are still in your wallet.');
-  const after = await balanceOf({ symbol: 'USDC', address: BASE_USDC, decimals: 6 }, who);
+  const after = await balanceOf(out, who);
   return { tx: hash, usdc: Math.max(0, after - before) };
 }
