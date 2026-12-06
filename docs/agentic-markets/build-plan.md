@@ -15,7 +15,7 @@ Track: **Extend Open Source** (Syncly's repo is already public). Partner prizes:
 
 ### 1. The agent fleet as an ENS subtree (ENS, core)
 
-- Parent name on ENSv2: `hiresyncly.eth` (check it is free first; fallback `synclyhq.eth`). **Sepolia** for sure; **mainnet** too if you sign and pay (about $5 plus gas), because ENS gives bonus points for mainnet.
+- Parent name on ENSv2: `hiresyncly.eth` (check it is free first; fallback `synclyhq.eth`). **Decided Dec 6: mainnet only** (8 USDC a year plus about $5 of gas, funded by the builder), because ENS gives bonus points for mainnet. Sepolia stays available with `ENS_CHAIN=sepolia`.
 - Subregistry plus one subname per agent, owned by that agent's real wallet:
   `researcher`, `scout`, `reader`, `writer`, `auditor`, `analyst`, `investigator`, `illustrator`, `producer`, `messenger`, plus `cfo`. Example: `writer.hiresyncly.eth` → `0x16a4…2B28`.
 - Records on each name, all built from live data (ENS rejects hard-coded values):
@@ -45,7 +45,7 @@ Track: **Extend Open Source** (Syncly's repo is already public). Partner prizes:
 
 ### Cut line, if we fall behind (cut from the top)
 
-1. mainnet names (stay on Sepolia)
+1. mainnet names (fall back to Sepolia)
 2. ENSIP-28 signed consents (keep address records)
 3. hire box by name (keep the /agents page)
 4. Arc routing after the swap (show swap to USDC on Base, bridge as a separate step)

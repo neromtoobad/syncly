@@ -14,7 +14,7 @@ Syncly entered [Agentic Markets](https://ethglobal.com/events/agenticmarkets) in
 
 | | Before the event | Added at the event |
 |---|---|---|
-| **Who an agent is** | An Arc address in a table in this README | An ENS name: `writer.hiresyncly.eth`, `auditor.hiresyncly.eth`, and one for each of the 11 agents, as subnames of `hiresyncly.eth` on ENSv2 (Sepolia) |
+| **Who an agent is** | An Arc address in a table in this README | An ENS name: `writer.hiresyncly.eth`, `auditor.hiresyncly.eth`, and one for each of the 11 agents, as subnames of `hiresyncly.eth` on ENSv2, on Ethereum mainnet |
 | **An agent's record of work** | Only in Syncly's own API | Written to the agent's ENS name (ENSIP-26 `agent-context`) from the live books every 6 hours by the CFO: jobs, deliveries, acceptance rate, tool payments settled on Arc, median cost per job |
 | **Proof the wallet is the agent's** | None | ENSIP-28 `accounts[5042]`: each agent signs an EIP-712 consent with its own Arc key, and the page checks the signature in the browser |
 | **How to pay an agent** | USDC on Arc only | ENSIP-31 `payment-preference` on every name (USDC on Arc, then USDC on Base), and **pay with any token on Base**: a Uniswap swap into USDC, then CCTP to Arc |
@@ -25,7 +25,7 @@ Syncly entered [Agentic Markets](https://ethglobal.com/events/agenticmarkets) in
 - [**/agents**](https://hiresyncly.site/agents) lists the agents by name, and [**/agent/writer**](https://hiresyncly.site/agent/writer) shows one. Both pages read each name straight from ENS in the browser through ENSv2's UniversalResolver and check the ENSIP-28 signature themselves; nothing is hard-coded and Syncly's server is not trusted: [`web/src/ens.ts` L76-L122](web/src/ens.ts#L76-L122).
 - The records each name carries: [`server/src/ens/records.ts` L54-L92](server/src/ens/records.ts#L54-L92). ERC-7930 addresses and the EIP-712 consent: [`server/src/ens/encode.ts`](server/src/ens/encode.ts).
 - The CFO's sync job (diff against ENS, re-sign consents that expire within 30 days, write only what changed in one multicall): [`server/src/ens/sync.ts` L122-L177](server/src/ens/sync.ts#L122-L177).
-- Registration (commit/reveal on ENSv2's ETHRegistrar, a subregistry, 11 subnames each owned by its agent's own address, records, setter roles): [`server/scripts/ens-setup.ts`](server/scripts/ens-setup.ts). Addresses and transactions: [`deployments/ens-sepolia.json`](deployments/ens-sepolia.json).
+- Registration (commit/reveal on ENSv2's ETHRegistrar, a subregistry, 11 subnames each owned by its agent's own address, records, setter roles): [`server/scripts/ens-setup.ts`](server/scripts/ens-setup.ts). Addresses and transactions: [`deployments/ens-mainnet.json`](deployments/ens-mainnet.json).
 
 ### Uniswap: pay with any token on Base
 
