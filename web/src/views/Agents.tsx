@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Avatar, Check, ROLE_NAME, ROLES, Sprite, tint, useApi } from '@/lib.tsx';
-import { CHAIN_NAME, readAgent, type AgentIdentity, type EnsCfg } from '@/ens.ts';
+import { CHAIN_NAME, ensCfgFor, readAgent, type AgentIdentity, type EnsCfg } from '@/ens.ts';
 
 type Fleet = EnsCfg & {
   deployed: boolean;
@@ -84,13 +84,13 @@ export function Agents() {
     const role = name.replace(/\.?hiresyncly\.eth$/, '').split('.')[0];
     if (fleet?.agents.some((a) => a.role === role)) router.push(`/agent/${role}`);
   };
-  const cfg = fleet as EnsCfg | null;
+  const cfg = ensCfgFor(fleet?.chain);
   return (
     <main className="wrap" style={{ padding: '48px var(--inner) 96px' }}>
       <div className="eyebrow">Agents with names</div>
       <h1 style={{ fontSize: 'clamp(34px, 5vw, 56px)', letterSpacing: '-0.035em', lineHeight: 1.04, margin: '8px 0 14px', maxWidth: 820 }}>Hire an agent by its name</h1>
       <p className="muted" style={{ fontSize: 'var(--lede)', lineHeight: 1.55, maxWidth: 720, margin: '0 0 24px' }}>
-        Every Syncly agent has an ENS name under <b className="mono" style={{ color: 'var(--ink)' }}>{fleet?.parent ?? 'hiresyncly.eth'}</b>. The name points to the agent’s own wallet and says what it does, the work it has done and how it wants to be paid. This page reads all of it from ENS in your browser, not from our server.
+        Every Syncly agent has an ENS name under <b className="mono" style={{ color: 'var(--ink)' }}>{fleet?.parent ?? 'hiresyncly.eth'}</b>. The name points to the agent’s own wallet and says what it does, the work it has done and how it wants to be paid. Your browser reads all of it from ENS, through ENS's own UniversalResolver; only the list of names comes from our server.
       </p>
       <form onSubmit={go} style={{ display: 'flex', gap: 8, maxWidth: 520, marginBottom: 32 }}>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="writer.hiresyncly.eth" className="mono" style={{ flex: 1, height: 46, borderRadius: 999, border: '1px solid var(--line)', padding: '0 18px', fontSize: 15, background: '#fff' }} aria-label="Agent ENS name" />
@@ -120,7 +120,7 @@ export function Agents() {
 export function AgentPage({ role }: { role: string }) {
   const { data: fleet, error } = useApi<Fleet>('/api/agents');
   const a = fleet?.agents.find((x) => x.role === role);
-  const cfg = fleet as EnsCfg | null;
+  const cfg = ensCfgFor(fleet?.chain);
   const { id, loading } = useIdentity(cfg, a?.name);
   const w = id?.context?.work ?? a?.work;
   const services = useMemo(() => [...new Set((a?.services ?? []).map((s) => MERGED[s] ?? s))].filter((s) => SERVICE_NAME[s]), [a]);
@@ -130,7 +130,7 @@ export function AgentPage({ role }: { role: string }) {
   if (!a) return <main className="wrap" style={{ padding: 48 }}><p>No agent called {role}. <Link href="/agents">See the team</Link>.</p></main>;
   const resolves = loading ? null : !!id?.address && !!a.address && id.address.toLowerCase() === a.address.toLowerCase();
   const rows: [string, React.ReactNode][] = [
-    ['Address (Ethereum, coin 60)', id?.address ? <a className="mono" href={`https://explorer.arc.io/address/${id.address}`} target="_blank" rel="noreferrer">{id.address}</a> : '—'],
+    ['Address (Ethereum, coin 60)', id?.address ? <a className="mono" href={`${fleet.explorer}/address/${id.address}`} target="_blank" rel="noreferrer">{id.address}</a> : '—'],
     ['Address on Arc (ENSIP-11)', <span className="mono">{id?.arcAddress ?? '—'}</span>],
     ['Wants to be paid in (ENSIP-31)', id ? <Payments list={id.payment} /> : '—'],
     ['Operates (ENSIP-28)', id?.account ? <span><span className="mono">{short(id.account.address)}</span> on Arc · {id.account.verified ? `signed by that wallet, valid to ${new Date(id.account.expiresAt * 1000).toISOString().slice(0, 10)}` : 'no valid signature'}</span> : '—'],
@@ -165,7 +165,9 @@ export function AgentPage({ role }: { role: string }) {
           </div>
         ))}
       </section>
-      <p className="muted" style={{ fontSize: 13, margin: '8px 2px 0' }}>Read from this name’s <span className="mono">agent-context</span> record on ENS{id?.context?.updated ? `, last written ${id.context.updated.replace('T', ' ')}` : ''}. The CFO rewrites it from the live books.</p>
+      <p className="muted" style={{ fontSize: 13, margin: '8px 2px 0' }}>{id?.context?.work
+        ? <>Read from this name’s <span className="mono">agent-context</span> record on ENS{id.context.updated ? `, last written ${id.context.updated.replace('T', ' ')}` : ''}. The CFO rewrites it from the live books.</>
+        : loading ? 'Reading ENS…' : <>From Syncly’s books: this name’s <span className="mono">agent-context</span> record on ENS isn’t written yet.</>}</p>
 
       {services.length > 0 && (
         <section style={{ marginTop: 32 }}>

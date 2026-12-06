@@ -6,6 +6,16 @@ import { sepolia, mainnet } from 'viem/chains';
 
 export type EnsCfg = { chain: 'sepolia' | 'mainnet'; chainId: number; universalResolver: Address; parent: string };
 
+/** ENS's own ENSv2 UniversalResolver on each chain, and our parent name: pinned here, so the page never
+ *  takes a resolver address from Syncly's server. The server only says which chain the names are on. */
+const PINNED: Record<EnsCfg['chain'], Omit<EnsCfg, 'chain' | 'parent'>> = {
+  mainnet: { chainId: 1, universalResolver: '0x06fdd07f007adac667177b46ab2eb9a75132cfd5' },
+  sepolia: { chainId: 11155111, universalResolver: '0x24e1d8e068620b647ca097f961a61055f4f42d72' },
+};
+export const ENS_PARENT = 'hiresyncly.eth';
+export const ensCfgFor = (chain: string | undefined): EnsCfg | null =>
+  chain === 'mainnet' || chain === 'sepolia' ? { chain, ...PINNED[chain], parent: ENS_PARENT } : null;
+
 const UR = parseAbi(['function resolveWithGateways(bytes name, bytes data, string[] gateways) view returns (bytes, address)']);
 const RES = parseAbi([
   'function text(bytes32 node, string key) view returns (string)',
