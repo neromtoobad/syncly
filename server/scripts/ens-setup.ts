@@ -136,10 +136,11 @@ for (const key of CFO_KEYS.data(roster.map((r) => r.address))) grants.push(encod
 await send('cfo-roles', { to: dep.resolver!, data: encodeFunctionData({ abi: RESOLVER_ABI, functionName: 'multicall', args: [grants] }) });
 void ROLE;
 
-// 7. gas for the CFO's record updates
-if (ENS_CHAIN === 'sepolia') {
+// 7. gas for the CFO's record updates (mainnet: 0.002 ETH, about a dozen updates at today's gas)
+{
+  const [floor, topUp] = ENS_CHAIN === 'sepolia' ? [20_000_000_000_000_000n, 50_000_000_000_000_000n] : [1_000_000_000_000_000n, 2_000_000_000_000_000n];
   const cfoBal = await pub.getBalance({ address: cfoAddr });
-  if (cfoBal < 20_000_000_000_000_000n) await send('cfo-gas', { to: cfoAddr, data: '0x', value: 50_000_000_000_000_000n });
+  if (cfoBal < floor) await send('cfo-gas', { to: cfoAddr, data: '0x', value: topUp });
 }
 save();
 console.log(`done. ${ENS_V2.app}/${PARENT}`);

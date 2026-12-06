@@ -1,12 +1,12 @@
 // ENS identity for Syncly's agents (built at ETHGlobal Agentic Markets, Dec 2026).
-// Every agent is a subname of PARENT on ENSv2. The addresses below are ENS's own ENSv2
-// deployment on Sepolia (docs.ens.domains/learn/deployments); ours (the resolver and the
-// subregistry) are written to deployments/ens-<chain>.json by scripts/ens-setup.ts.
+// Every agent is a subname of PARENT on ENSv2, on Ethereum mainnet (ENS_CHAIN=sepolia for testing).
+// The addresses below are ENS's own ENSv2 deployments (docs.ens.domains/learn/deployments); ours
+// (the resolver and the subregistry) are written to deployments/ens-<chain>.json by scripts/ens-setup.ts.
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Address } from 'viem';
 
-export const ENS_CHAIN = (process.env.ENS_CHAIN ?? 'sepolia') as 'sepolia' | 'mainnet';
+export const ENS_CHAIN = (process.env.ENS_CHAIN ?? 'mainnet') as 'sepolia' | 'mainnet';
 export const PARENT = process.env.ENS_PARENT ?? 'hiresyncly.eth';
 
 export const ENS_RPC =

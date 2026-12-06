@@ -156,6 +156,9 @@ export async function syncEns(opts: { write?: boolean } = {}): Promise<SyncResul
   if (!calls.length) return (lastSync = { at, changed });
   if (!write) return (lastSync = { at, changed, skipped: 'read-only here (no keys); would write ' + calls.length + ' records' });
   try {
+    // on mainnet, wait out a gas spike rather than pay it: the records are only a few hours stale
+    const maxGwei = Number(process.env.ENS_MAX_GWEI ?? 3);
+    if (ENS_CHAIN === 'mainnet' && Number(await ensClient.getGasPrice()) / 1e9 > maxGwei) return (lastSync = { at, changed, skipped: `gas above ${maxGwei} gwei, will retry` });
     const cfo = account('cfo');
     const wallet = createWalletClient({ account: cfo, chain, transport: http(ENS_RPC) });
     const data = encodeFunctionData({ abi: RESOLVER_ABI, functionName: 'multicall', args: [calls] });
