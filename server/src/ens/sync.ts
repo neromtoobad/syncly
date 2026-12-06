@@ -124,7 +124,7 @@ export async function syncEns(opts: { write?: boolean } = {}): Promise<SyncResul
   const at = new Date().toISOString();
   if (!dep) return (lastSync = { at, changed: [], skipped: 'no ENS deployment yet' });
   const write = opts.write ?? (!DRY && hasSeed());
-  const calls: Hex[] = [];
+  const batches: Hex[][] = []; // one transaction per agent: small enough to send on a thin gas balance
   const changed: string[] = [];
   for (const [role, a] of Object.entries(dep.agents)) {
     const name = a.name;
@@ -151,21 +151,26 @@ export async function syncEns(opts: { write?: boolean } = {}): Promise<SyncResul
       rec.datas![proofKey] = consentProof(expiresAt, sig);
       changed.push(`${name} consent`);
     } else if (!fresh) changed.push(`${name} consent (needs the agent's key)`);
-    calls.push(...recordCalls(name, rec));
+    const c = recordCalls(name, rec);
+    if (c.length) batches.push(c);
   }
-  if (!calls.length) return (lastSync = { at, changed });
-  if (!write) return (lastSync = { at, changed, skipped: 'read-only here (no keys); would write ' + calls.length + ' records' });
+  const total = batches.reduce((n, b) => n + b.length, 0);
+  if (!total) return (lastSync = { at, changed });
+  if (!write) return (lastSync = { at, changed, skipped: 'read-only here (no keys); would write ' + total + ' records' });
   try {
     // on mainnet, wait out a gas spike rather than pay it: the records are only a few hours stale
     const maxGwei = Number(process.env.ENS_MAX_GWEI ?? 3);
     if (ENS_CHAIN === 'mainnet' && Number(await ensClient.getGasPrice()) / 1e9 > maxGwei) return (lastSync = { at, changed, skipped: `gas above ${maxGwei} gwei, will retry` });
     const cfo = account('cfo');
     const wallet = createWalletClient({ account: cfo, chain, transport: http(ENS_RPC) });
-    const data = encodeFunctionData({ abi: RESOLVER_ABI, functionName: 'multicall', args: [calls] });
-    await ensClient.call({ account: cfo.address, to: dep.resolver, data });
-    const hash = await wallet.sendTransaction({ to: dep.resolver, data });
-    const r = await ensClient.waitForTransactionReceipt({ hash });
-    if (r.status !== 'success') throw new Error(`reverted ${hash}`);
+    let hash: Hex | undefined;
+    for (const calls of batches) {
+      const data = encodeFunctionData({ abi: RESOLVER_ABI, functionName: 'multicall', args: [calls] });
+      await ensClient.call({ account: cfo.address, to: dep.resolver, data });
+      hash = await wallet.sendTransaction({ to: dep.resolver, data });
+      const r = await ensClient.waitForTransactionReceipt({ hash });
+      if (r.status !== 'success') throw new Error(`reverted ${hash}`);
+    }
     return (lastSync = { at, changed, tx: hash });
   } catch (e) {
     return (lastSync = { at, changed, error: (e as Error).message.slice(0, 300) });
