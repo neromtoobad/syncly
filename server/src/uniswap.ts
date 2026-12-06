@@ -40,15 +40,21 @@ export async function checkApproval(b: any) {
   return post('/check_approval', { walletAddress: addr(b.walletAddress, 'wallet'), token: addr(b.token, 'token'), amount: amt(b.amount), chainId: UNI_CHAIN });
 }
 
-/** Quote an exact-input swap of the customer's token into USDC on Base. */
+// The browser asks for the token the payee's ENS payment-preference names on Base; the server only lets it
+// through if it is one Syncly settles in, so a wrong or hostile record can't turn this into a general swap.
+const ALLOWED_OUT = new Set([getAddress(UNI_USDC)]);
+
+/** Quote an exact-input swap of the customer's token into the payee's token on Base (USDC). */
 export async function quote(b: any) {
   const tokenIn = addr(b.tokenIn, 'token');
-  if (tokenIn === getAddress(UNI_USDC)) throw Object.assign(new Error('That is already USDC'), { status: 400 });
+  const tokenOut = b.tokenOut == null ? getAddress(UNI_USDC) : addr(b.tokenOut, 'token out');
+  if (!ALLOWED_OUT.has(tokenOut)) throw Object.assign(new Error('Syncly only settles in USDC'), { status: 400 });
+  if (tokenIn === tokenOut) throw Object.assign(new Error('That is already USDC'), { status: 400 });
   return post('/quote', {
     type: 'EXACT_INPUT',
     amount: amt(b.amount),
     tokenIn,
-    tokenOut: UNI_USDC,
+    tokenOut,
     tokenInChainId: UNI_CHAIN,
     tokenOutChainId: UNI_CHAIN,
     swapper: addr(b.swapper, 'wallet'),
