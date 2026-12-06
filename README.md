@@ -24,8 +24,19 @@ Syncly entered [Agentic Markets](https://ethglobal.com/events/agenticmarkets) in
 
 - [**/agents**](https://hiresyncly.site/agents) lists the agents by name, and [**/agent/writer**](https://hiresyncly.site/agent/writer) shows one. Both pages read each name straight from ENS in the browser through ENSv2's UniversalResolver and check the ENSIP-28 signature themselves; nothing is hard-coded and Syncly's server is not trusted: [`web/src/ens.ts` L76-L122](web/src/ens.ts#L76-L122).
 - The records each name carries: [`server/src/ens/records.ts` L54-L92](server/src/ens/records.ts#L54-L92). ERC-7930 addresses and the EIP-712 consent: [`server/src/ens/encode.ts`](server/src/ens/encode.ts).
-- The CFO's sync job (diff against ENS, re-sign consents that expire within 30 days, write only what changed in one multicall): [`server/src/ens/sync.ts` L122-L177](server/src/ens/sync.ts#L122-L177).
+- The CFO's sync job (diff against ENS, re-sign consents that expire within 30 days, write only what changed, one multicall per agent): [`server/src/ens/sync.ts` L122-L178](server/src/ens/sync.ts#L122-L178).
 - Registration (commit/reveal on ENSv2's ETHRegistrar, a subregistry, 11 subnames each owned by its agent's own address, records, setter roles): [`server/scripts/ens-setup.ts`](server/scripts/ens-setup.ts). Addresses and transactions: [`deployments/ens-mainnet.json`](deployments/ens-mainnet.json).
+
+### Proof on-chain
+
+| What | Where |
+|---|---|
+| `hiresyncly.eth` registered on ENSv2 (commit/reveal, paid 8 USDC) | [commit](https://etherscan.io/tx/0xf70f5691f17dd2e387cf3ca7ac0c379798c6fc5d7b9e8f96ab1c07402c54d193) · [register](https://etherscan.io/tx/0x0ef8b4669b01bf3c0622d486769e7920d1958cf29b2edf4ea42252f434700ae8) · [ENS app](https://app.ens.domains/hiresyncly.eth) |
+| One PermissionedResolver for the whole fleet | [deploy](https://etherscan.io/tx/0xe96a5d8461ef61d5cd7d8714a0f3a5f5e2d880e1af8e52d34abb6c5138239ea2) · [`0x10Ff…1A92`](https://etherscan.io/address/0x10Ffb6946358BAba94A07DF3aD59fa0EFc341A92) |
+| Subregistry, then 11 subnames each owned by its agent's own wallet (e.g. `writer`) | [subregistry](https://etherscan.io/tx/0xcbe6622dc3afaf71256fce1c20ca147d276fd02706265605e0def395860b8b11) · [writer.hiresyncly.eth](https://etherscan.io/tx/0x79479c3a8a454ade4630c6e2e1236f5a0ee852305565d8d06a00464fab5fc7e1) · all 21 in [`deployments/ens-mainnet.json`](deployments/ens-mainnet.json) |
+| Address and payment-preference records, then the CFO's setter roles | [records](https://etherscan.io/tx/0x3f766f26d40368d81857ce84757c4a8eb8001ad97ec9267c5113e8c4fb35438c) · [roles](https://etherscan.io/tx/0x6866215d0b431b789b9e40e0013ad45a98a11fc7dfe52b937a3a29a7208752f0) |
+| The CFO's first sync from Railway: every agent's `agent-context` and signed ENSIP-28 consent | [last of 11 writes](https://etherscan.io/tx/0xd72021e031dceb82bf96d967bf47f3f204d711d5c0cad582181241c34f43146d) · [CFO wallet](https://etherscan.io/address/0xB95dd6425d19BF09d206dc780a758e1C2EF4f1a9) |
+| A real customer swap on hiresyncly.site/arc: 0.002 ETH → 2.781166 USDC through the Trading API and the Universal Router | [basescan](https://basescan.org/tx/0x18b2945894ef3751a5e15dc818e70c1403144fb8f04bcf0a51e7de50645e6cfd) |
 
 ### Uniswap: pay with any token on Base
 
