@@ -1,0 +1,77 @@
+{
+  "chain": "mainnet",
+  "parent": "hiresyncly.eth",
+  "operator": "0x3a4d64FA377F5193880c534F32e8948F3320ECc0",
+  "txs": {
+    "resolver": "0xe96a5d8461ef61d5cd7d8714a0f3a5f5e2d880e1af8e52d34abb6c5138239ea2",
+    "approve-registrar": "0xe8d60b3bb16ea08d0a7b59a3d0e27c2989d5cd5d634fb8b149a2d50e9f34eaea",
+    "commit": "0xf70f5691f17dd2e387cf3ca7ac0c379798c6fc5d7b9e8f96ab1c07402c54d193",
+    "register": "0x0ef8b4669b01bf3c0622d486769e7920d1958cf29b2edf4ea42252f434700ae8",
+    "subregistry-deploy": "0xcbe6622dc3afaf71256fce1c20ca147d276fd02706265605e0def395860b8b11",
+    "subregistry-set": "0xdc33935a79ddf3d7f2d265a75dd55e4cbd1e0f803460d1d19720d895a3e5b29e",
+    "subname-researcher": "0x96f6e658ffcbd9b2d231efb7d11d0a00f9aa49c1546e972cd57a8a9db95d59eb",
+    "subname-scout": "0xc0b5eed8e6be005d35859a1c80eead2668b490d8ee61f09a3e2c877b824d3b0b",
+    "subname-reader": "0x5e52c6a3f3acca312cf7ed33043a15c036a7f11e06d085de391e5146c66b9870",
+    "subname-writer": "0x79479c3a8a454ade4630c6e2e1236f5a0ee852305565d8d06a00464fab5fc7e1",
+    "subname-auditor": "0x3141e48a13b5f1a6d2165d0b5223fbd24b5b1e7933dfff538bc4007a1a1a89cc",
+    "subname-analyst": "0x0d990edcea25d739c4ff757ec29f38bba7f9a3f4ca3179466c54da636d627e22",
+    "subname-investigator": "0xe68e786d580739bd1991e768ade0b9ff08de595e8bffbf46e193d26c0a7b2f4e",
+    "subname-illustrator": "0x1b8d10d0bddbd6c8d0b3fc651477e82155db34a038d33589d85c21f1ee8bf931",
+    "subname-producer": "0x341cfbd1ecf76e8da73c78dd3e95023cea0574cc331b7a0ae5368be64c368f8c",
+    "subname-messenger": "0x05ac0c61998ca408e46f3add4a4dbc3763885f2e6f88aeee4c85490e26bfbf6f",
+    "subname-cfo": "0xac825fd0a40927a484aa664000a0145f8b5d314d65e9425196cf3fc54ec265b7",
+    "records": "0x3f766f26d40368d81857ce84757c4a8eb8001ad97ec9267c5113e8c4fb35438c",
+    "cfo-roles": "0x6866215d0b431b789b9e40e0013ad45a98a11fc7dfe52b937a3a29a7208752f0",
+    "cfo-gas": "0x501707248832a980696b52cb3ee72167085a403cf6603005d8fdf1716a819dba"
+  },
+  "agents": {
+    "researcher": {
+      "name": "researcher.hiresyncly.eth",
+      "address": "0x02aA3749c7af3181C85Eee4CBa999747E449d3eb"
+    },
+    "scout": {
+      "name": "scout.hiresyncly.eth",
+      "address": "0xF57E85630d0D100cCD2AEf7f6956aa2975B27256"
+    },
+    "reader": {
+      "name": "reader.hiresyncly.eth",
+      "address": "0x594EC11A38d68a8c2A365C941d8d76eEe9e954Cf"
+    },
+    "writer": {
+      "name": "writer.hiresyncly.eth",
+      "address": "0x16a4f6FCfAb3B607df1965A443Aa8819fed52B28"
+    },
+    "auditor": {
+      "name": "auditor.hiresyncly.eth",
+      "address": "0x72e514Afed2EFdecA263d9710068259f4B00c9b6"
+    },
+    "analyst": {
+      "name": "analyst.hiresyncly.eth",
+      "address": "0x2E516E71912adA3B7aFa989aCE06D9A51e7fc958"
+    },
+    "investigator": {
+      "name": "investigator.hiresyncly.eth",
+      "address": "0x7E0C1c33FcE6605630c473d4a44255f26463BCB0"
+    },
+    "illustrator": {
+      "name": "illustrator.hiresyncly.eth",
+      "address": "0x00aFF88Ae2B22f67cf87Ca74d36d37f7BA6fDAF4"
+    },
+    "producer": {
+      "name": "producer.hiresyncly.eth",
+      "address": "0x37c8de9f9740Ed30bcdCc1ea5B8C08567BE19f36"
+    },
+    "messenger": {
+      "name": "messenger.hiresyncly.eth",
+      "address": "0x37D0ccDfcC37ba1803002d95D0077828Afcd95a9"
+    },
+    "cfo": {
+      "name": "cfo.hiresyncly.eth",
+      "address": "0xB95dd6425d19BF09d206dc780a758e1C2EF4f1a9"
+    }
+  },
+  "cfo": "0xB95dd6425d19BF09d206dc780a758e1C2EF4f1a9",
+  "resolver": "0x10Ffb6946358BAba94A07DF3aD59fa0EFc341A92",
+  "at": "2026-12-06T06:23:37.166Z",
+  "subregistry": "0xCAE1Ce1d434d706625683781Aae6DE2d362E9737"
+}
