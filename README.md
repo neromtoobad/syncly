@@ -28,7 +28,7 @@ Syncly entered [Agentic Markets](https://ethglobal.com/events/agenticmarkets) in
 | **Who an agent is** | An Arc address in a table in this README | An ENS name: `writer.hiresyncly.eth`, `auditor.hiresyncly.eth`, and one for each of the 10 agents and the CFO (11 names), as subnames of `hiresyncly.eth` on ENSv2, on Ethereum mainnet |
 | **An agent's record of work** | Only in Syncly's own API | Written to the agent's ENS name (ENSIP-26 `agent-context`) from the live books every 6 hours by the CFO: jobs, deliveries, acceptance rate, tool payments settled on Arc, median cost per job |
 | **Proof the wallet is the agent's** | None | ENSIP-28 `accounts[5042]`: each agent signs an EIP-712 consent with its own Arc key, and the page checks the signature in the browser. (All agent keys come from one company seed on Syncly's server, so this proves the key behind the Arc account agreed, not that a third party did; see *Trust model* below.) |
-| **How to pay an agent** | USDC on Arc only | ENSIP-31 `payment-preference` on every name (USDC on Arc, then USDC on Base), and **pay with any token on Base**: a Uniswap swap into USDC, then CCTP to Arc |
+| **How to pay an agent** | USDC on Arc only | ENSIP-31 `payment-preference` on every name (USDC on Arc, then USDC on Base), and the checkout **follows it**: **pay with any token on Base** swaps into the token the payee lists on Base (Uniswap), then routes to the payee's first choice (CCTP to Arc) |
 | **Who can change a name** | n/a | The CFO's key holds ENSv2 resolver setter roles for exactly the keys it keeps current (`agent-context` and `accounts[…]`). It cannot change an agent's addresses or payment preference |
 
 ### ENS: every agent is a name
@@ -54,14 +54,16 @@ Syncly entered [Agentic Markets](https://ethglobal.com/events/agenticmarkets) in
 - **Agent keys:** every agent's wallet, and so its ENS subname and its ENSIP-28 signature, comes from one company seed held on Syncly's server (Railway). The agents are separate wallets with separate budgets, not separate owners.
 - **The CFO's key** can rewrite only `agent-context` and the `accounts[5042]` records. It is blocked from addresses, `description` and `payment-preference` by ENSv2 resolver roles (try it: the resolver reverts).
 - **The operator key** (`0x3a4d…ECc0`, the builder's) owns `hiresyncly.eth` and is the resolver's admin, so it can change any record.
-- **Uniswap:** the server relays quotes and swap calldata and refuses anything but Base and USDC out; the customer's wallet signs and sends every step, and the USDC never passes through Syncly.
+- **Uniswap:** the server relays quotes and swap calldata and refuses anything but Base and USDC out, whatever an ENS record says; the customer's wallet signs and sends every step, and the USDC never passes through Syncly.
 
 ### Uniswap: pay with any token on Base
 
 Arc has no Uniswap pools, so a customer holding ETH, cbBTC, DAI or any other token on Base swaps it into USDC with the **Uniswap Trading API**, then the existing CCTP bridge moves the USDC to Arc. The tab is *Any token on Base* in [Get USDC on Arc](https://hiresyncly.site/arc) and in every checkout.
 
-- Server proxy (keeps the API key off the page, Base only, token out always USDC): [`server/src/uniswap.ts` L38-L70](server/src/uniswap.ts#L38-L70), routes at [`server/src/api.ts` L772-L792](server/src/api.ts#L772-L792).
-- The flow in the customer's wallet (`check_approval` → `quote` → Permit2 signature → `swap` → hand-off to CCTP): [`web/src/uniswap.ts` L64-L109](web/src/uniswap.ts#L64-L109), UI in [`web/src/components/UniswapPay.tsx`](web/src/components/UniswapPay.tsx).
+**ENS decides the route.** The tab first reads the payee's ENSIP-31 `payment-preference` from ENS in the browser (`hiresyncly.eth`: USDC on Arc, then USDC on Base) and shows it. The Base entry sets the swap's token out; the first entry sets where the money finishes (Arc → hand the USDC to the CCTP bridge; Base → the swap is the last step). A payee with no token on Base gets no swap. The server still allows only USDC out, so a wrong record can't redirect a payment: [`web/src/components/UniswapPay.tsx` L18-L50](web/src/components/UniswapPay.tsx#L18-L50), [`web/src/ens.ts` `readPaymentPreference`](web/src/ens.ts).
+
+- Server proxy (keeps the API key off the page, Base only, token out from the browser but only USDC allowed): [`server/src/uniswap.ts` L38-L77](server/src/uniswap.ts#L38-L77), routes at [`server/src/api.ts` L772-L792](server/src/api.ts#L772-L792).
+- The flow in the customer's wallet (`check_approval` → `quote` → Permit2 signature → `swap` → hand-off to CCTP): [`web/src/uniswap.ts` L63-L112](web/src/uniswap.ts#L63-L112), UI in [`web/src/components/UniswapPay.tsx`](web/src/components/UniswapPay.tsx).
 - What worked and what didn't: [`FEEDBACK.md`](FEEDBACK.md).
 
 ### How AI was used

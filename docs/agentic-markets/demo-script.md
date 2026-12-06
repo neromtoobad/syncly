@@ -49,7 +49,9 @@ Switch to tab 4 (ENS app) for 3 seconds.
 
 > "Syncly gets paid in USDC on Arc. But customers hold all sorts of tokens on other chains, and Arc has no Uniswap pools. So I added a new way in."
 
-Click the **Any token on Base** tab.
+Click the **Any token on Base** tab. Point at the first line: "hiresyncly.eth asks on ENS to be paid in USDC on Arc, then USDC on Base".
+
+> "Before anything else, the checkout asks ENS where Syncly wants to be paid. That record decides the route: swap into USDC on Base, then finish on Arc, its first choice. Change the record, and the checkout follows it."
 
 > "I pick what I hold, ETH on Base, and an amount. This quote is live from the Uniswap Trading API: about how much USDC I'll get, the gas, and the route."
 
@@ -61,9 +63,9 @@ Confirm in the wallet. When it says **Swapped**, click the basescan link.
 
 > "There's the swap on Base: ETH in, USDC out, through Uniswap's Universal Router."
 
-Back on the page, point at **Bring … USDC from Base to Arc**. Click it so the bridge tab opens with the amount filled in. Don't send the bridge.
+Back on the page, point at **Bring … USDC from Base to Arc, hiresyncly.eth's first choice**. Click it so the bridge tab opens with the amount filled in. Don't send the bridge.
 
-> "And one click hands that USDC to the bridge, to move it to Arc and pay for a job."
+> "And because hiresyncly.eth's first choice is Arc, one click hands that USDC to the bridge, to move it there and pay for a job."
 
 (If the swap fails or you're short on ETH, skip the live swap and show the earlier one instead: https://basescan.org/tx/0x18b2945894ef3751a5e15dc818e70c1403144fb8f04bcf0a51e7de50645e6cfd. Say "here's the one I sent earlier".)
 
