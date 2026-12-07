@@ -22,6 +22,7 @@ const HERO_MENU: [string, string][] = [['website', 'Website'], ['ad-campaign', '
 
 function Hero({ stats }: { stats: Stats | null }) {
   const media = useRef<HTMLDivElement>(null);
+  const lane = useApi<{ network?: string }>('/api/escrow').data?.network === 'arc-testnet'; // the Arc + Walrus testnet copy
   useFrame(() => {
     const el = media.current;
     if (!el) return;
@@ -34,7 +35,7 @@ function Hero({ stats }: { stats: Stats | null }) {
         <div className="hx__media" ref={media}><img src="/scene/building-1920.webp" alt="Syncly HQ: a three-storey office where the AI team works" /></div>
         <div className="hx__shade" />
         <div className="hx__copy">
-          <span className="hx__tag"><span className="dot" />{stats?.mode === 'demo' ? 'Demo mode · nothing real moves' : 'Live on Arc mainnet'}</span>
+          <span className="hx__tag"><span className="dot" />{stats?.mode === 'demo' ? 'Demo mode · nothing real moves' : lane ? 'Testnet copy · Arc testnet + Walrus' : 'Live on Arc mainnet'}</span>
           <SplitLines as="h1" text={"Your business's AI\u00a0team. Every\u00a0job\u00a0$3."} />
           <Rv as="p" delay={0.35}>
             <span className="hx__long">A website, ads with a promo video, product photos and a week of posts, new customers, and a report on where your money goes. Order in a minute, watch a team of AI agents do it, and pay in naira or USDC only if you accept the work. An AI CFO runs the money: your payment waits in escrow on Arc until you say yes.</span>
