@@ -70,3 +70,33 @@ export async function openSealed(orderId: string, f: SealedFile, s: Sealed, onSt
     return { ok: false, refused, message: refused ? 'The Seal key servers checked the file on Sui and refused: this key is not on its member list.' : String(e?.message ?? e).slice(0, 200), ms: ms() };
   }
 }
+
+/** For anyone viewing a job without its key: make a throwaway Sui key in memory and ask the Seal key servers for
+ *  the file with it. It is not on the file's member list, so they refuse. Nothing is stored. */
+export async function openAsVisitor(f: SealedFile, s: Sealed, onStep?: (what: string) => void): Promise<OpenResult & { address?: string }> {
+  const t = performance.now();
+  const ms = () => Math.round(performance.now() - t);
+  let address: string | undefined;
+  try {
+    const [{ Ed25519Keypair }, { SuiGrpcClient }, { SessionKey, EncryptedObject }, morse] = await Promise.all([
+      import('@mysten/sui/keypairs/ed25519'), import('@mysten/sui/grpc'), import('@mysten/seal'), import('@arcadiasystems/morse-sdk'),
+    ]);
+    const kp = new Ed25519Keypair();
+    address = kp.toSuiAddress();
+    const config = morse.morseConfig({ network: 'testnet' });
+    const client = new SuiGrpcClient({ network: 'testnet', baseUrl: config.rpcUrl });
+    onStep?.('Fetching the encrypted file from Walrus');
+    const res = await fetch(`${s.aggregator}/v1/blobs/${f.blobId}`);
+    if (!res.ok) throw new Error(`Walrus answered ${res.status}`);
+    const cipher = new Uint8Array(await res.arrayBuffer());
+    onStep?.('Asking the Seal key servers');
+    const sealId = fromHex(EncryptedObject.parse(cipher).id);
+    const sessionKey = await SessionKey.create({ address, packageId: (config.originalPackageId ?? config.packageId) as string, ttlMin: 10, signer: kp, suiClient: client as any });
+    const seal = morse.DefaultSealAdapter.fromMorseConfig(config, {}, client as any);
+    await seal.decryptUnderRecipientFile(cipher, { sessionKey, sealId: sealId as any, fileId: f.fileId as any });
+    return { ok: false, refused: false, message: 'Unexpected: the key servers answered a key that is not on the list.', ms: ms(), address };
+  } catch (e: any) {
+    const refused = e?.code === 'no-access' || /no.?access|does not have access/i.test(String(e?.message));
+    return { ok: false, refused, message: refused ? `A new key made just now in this browser (${address?.slice(0, 8)}…${address?.slice(-4)}) is not on the file’s member list on Sui, so the Seal key servers refused it. Only the customer’s key opens this file.` : String(e?.message ?? e).slice(0, 200), ms: ms(), address };
+  }
+}

@@ -2,11 +2,17 @@
 // The job page's "Sealed on Walrus" card: where the full-quality files are, who can open them, and the button that
 // asks the Seal key servers. Before acceptance the same button shows their refusal; after it, the file opens here.
 import { useEffect, useState } from 'react';
-import { openSealed, suiAddress, type OpenResult, type Sealed, type SealedFile } from '@/sealed.ts';
+import { openAsVisitor, openSealed, suiAddress, type OpenResult, type Sealed, type SealedFile } from '@/sealed.ts';
 
 const short = (s?: string, n = 6) => (s ? `${s.slice(0, n)}…${s.slice(-4)}` : '');
 const mb = (b: number) => `${(b / 1e6).toFixed(1)} MB`;
 const isVideo = (f: string) => /\.(mp4|webm)$/i.test(f);
+const Lock = ({ open }: { open: boolean }) => (
+  <svg className={`sealed__lock ${open ? 'open' : ''}`} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label={open ? 'open to the customer' : 'locked'}>
+    <rect x="4" y="11" width="16" height="10" rx="2" />
+    <path d={open ? 'M8 11V7a4 4 0 0 1 7.5-2' : 'M8 11V7a4 4 0 0 1 8 0v4'} />
+  </svg>
+);
 
 export default function SealedCard({ orderId, sealed: s, own, accepted, register }: {
   orderId: string; sealed: Sealed; own: boolean; accepted: boolean; register: (address: string) => Promise<void>;
@@ -34,11 +40,13 @@ export default function SealedCard({ orderId, sealed: s, own, accepted, register
 
   async function tryOpen(f: SealedFile) {
     setOpen((x) => ({ ...x, [f.fileId]: 'busy' }));
-    const r = await openSealed(orderId, f, s, (step) => setOpen((x) => ({ ...x, [f.fileId]: step })));
+    const step = (what: string) => setOpen((x) => ({ ...x, [f.fileId]: what }));
+    const r = own ? await openSealed(orderId, f, s, step) : await openAsVisitor(f, s, step);
     setOpen((x) => ({ ...x, [f.fileId]: r }));
   }
 
-  const files = s.files;
+  // Videos first: they are what an Ad Campaign is bought for.
+  const files = [...s.files].sort((a, b) => Number(isVideo(b.name)) - Number(isVideo(a.name)));
   return (
     <section className="card pad sealed" id="sealed">
       <div className="sealed__head">
@@ -61,6 +69,7 @@ export default function SealedCard({ orderId, sealed: s, own, accepted, register
           return (
             <li key={f.fileId}>
               <div className="sealed__row">
+                <Lock open={granted(f)} />
                 <span className="mono">{f.name}</span>
                 <span className="muted">{mb(f.size)}</span>
                 <span className="sealed__links">
@@ -69,9 +78,9 @@ export default function SealedCard({ orderId, sealed: s, own, accepted, register
                   <a href={suiscan('tx', f.tx)} target="_blank" rel="noreferrer">Sealed ↗</a>
                   {granted(f) && <a href={suiscan('tx', s.grants.find((g) => g.fileId === f.fileId)!.tx)} target="_blank" rel="noreferrer">Access given ↗</a>}
                 </span>
-                {own && !other && (
+                {!other && s.state !== 'sealing' && (
                   <button className="btn secondary sm" disabled={r === 'busy' || typeof r === 'string'} onClick={() => tryOpen(f)}>
-                    {typeof r === 'string' ? `${r === 'busy' ? 'Opening' : r}…` : 'Open original'}
+                    {typeof r === 'string' ? `${r === 'busy' ? 'Opening' : r}…` : own ? 'Open original' : 'Try to open it'}
                   </button>
                 )}
               </div>
@@ -86,7 +95,7 @@ export default function SealedCard({ orderId, sealed: s, own, accepted, register
               ) : (
                 <div className={`sealed__no ${r.refused ? 'refused' : ''}`}>
                   <b>{r.refused ? 'Refused: no access.' : 'Couldn’t open it.'}</b> {r.message}
-                  {r.refused && !accepted && ' Accept the work on Arc and this same button opens it.'}
+                  {r.refused && own && !accepted && ' Accept the work on Arc and this same button opens it.'}
                 </div>
               ))}
             </li>
@@ -107,6 +116,7 @@ export default function SealedCard({ orderId, sealed: s, own, accepted, register
       {other && <div className="note">This order’s key was made in another browser. Open the job there to open the files.</div>}
       {regErr && <div className="error">{regErr}</div>}
       {own && <p className="muted small">The key that opens these files lives only in this browser. Download the files once they open.</p>}
+      {!own && <p className="muted small">You’re viewing this job without its key. “Try to open it” makes a brand-new key in your browser and asks the Seal key servers for the file, so you can see them refuse it.</p>}
     </section>
   );
 }
