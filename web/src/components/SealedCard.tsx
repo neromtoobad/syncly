@@ -52,7 +52,7 @@ export default function SealedCard({ orderId, sealed: s, own, accepted, register
       <div className="sealed__head">
         <h3 className="t">Sealed on Walrus</h3>
         <span className={`sealed__chip ${s.state === 'sealing' ? 'wait' : files.some(granted) ? 'open' : 'shut'}`}>
-          {s.state === 'sealing' ? 'Sealing…' : s.state === 'failed' ? 'Not sealed' : files.length && files.every(granted) ? 'Open to you' : 'Locked'}
+          {s.state === 'sealing' ? 'Sealing…' : s.state === 'failed' ? 'Not sealed' : files.length && files.every(granted) ? (own ? 'Open to you' : 'Open to the customer') : 'Locked'}
         </span>
       </div>
       <p className="sealed__lead">
