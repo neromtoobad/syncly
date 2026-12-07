@@ -1396,3 +1396,28 @@ label.check input { margin-top: 3px; }
   .chat { inset: 0; width: auto; height: 100dvh; border-radius: 0; border: 0; }
   .chat__form textarea { font-size: 16px; }
 }
+
+/* Sealed on Walrus (the Arc + Walrus lane) */
+.sealed { margin-top: 16px; }
+.sealed__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sealed__head .t { margin: 0; }
+.sealed__chip { font-size: 12.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--ink-2); background: var(--paper-2); }
+.sealed__chip.shut { color: var(--brass-ink); background: var(--brass-soft); border-color: #E8D3A6; }
+.sealed__chip.open { color: var(--accent-ink); background: var(--accent-soft); border-color: #CFE6B8; }
+.sealed__lead { color: var(--ink-2); font-size: 14.5px; margin: 10px 0 14px; max-width: 70ch; }
+.sealed__files { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; }
+.sealed__files > li { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--paper); }
+.sealed__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.sealed__row .mono { font-weight: 600; color: var(--ink); }
+.sealed__links { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; margin-right: auto; }
+.sealed__links a { color: var(--accent-ink); }
+.sealed__no { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--paper-2); color: var(--ink-2); font-size: 14px; }
+.sealed__no.refused { background: #FBEDEA; color: #8A2F1F; border: 1px solid #F0CFC7; }
+.sealed__opened { margin-top: 10px; display: grid; gap: 8px; }
+.sealed__opened video, .sealed__opened img { width: 100%; max-height: 520px; border-radius: 10px; background: #000; object-fit: contain; }
+.sealed__ok { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; color: var(--accent-ink); }
+.sealed__ok .btn { margin-left: auto; }
+.sealed__who { border-top: 1px solid var(--line); padding-top: 10px; }
+.sealed .small { font-size: 13px; margin: 8px 0 0; }
+.lanebar { background: var(--brass-soft); color: var(--brass-ink); border-bottom: 1px solid #E8D3A6; text-align: center; font-size: 13.5px; padding: 7px 14px; }
+.lanebar b { color: var(--ink); }

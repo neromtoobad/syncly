@@ -20,13 +20,17 @@ function load(): Deployment | null {
 }
 export const DEP = load();
 
-export const RPC = NET === 'arc' ? ARC.rpc : DEP?.rpc ?? 'http://127.0.0.1:8545';
-const EXPLORER = NET === 'arc' ? ARC.explorer : null;
+const TESTNET = NET === 'arc-testnet';
+// Arc testnet: the server may use a private RPC (ARC_TESTNET_RPC, e.g. the Canteen key); browsers always get a public one.
+const PUBLIC_TESTNET_RPC = 'https://arc-testnet.drpc.org';
+export const RPC = NET === 'arc' ? ARC.rpc : TESTNET ? process.env.ARC_TESTNET_RPC ?? PUBLIC_TESTNET_RPC : DEP?.rpc ?? 'http://127.0.0.1:8545';
+const BROWSER_RPC = TESTNET ? PUBLIC_TESTNET_RPC : RPC;
+const EXPLORER = NET === 'arc' ? ARC.explorer : TESTNET ? 'https://testnet.arcscan.app' : null;
 export const chain: Chain = NET === 'arc'
   ? CHAIN_CONFIGS.arc.chain
   : { id: DEP?.chainId ?? 31337, name: `Arc (${NET})`, nativeCurrency: { name: 'USDC', symbol: 'USDC', decimals: 18 }, rpcUrls: { default: { http: [RPC] } } };
 // Arc silently drops transactions priced under 20 gwei, so set a floor (the base fee is ~20 gwei).
-export const FEES = NET === 'arc' ? { maxFeePerGas: parseGwei('60'), maxPriorityFeePerGas: parseGwei('1') } : {};
+export const FEES = NET === 'arc' || TESTNET ? { maxFeePerGas: parseGwei('60'), maxPriorityFeePerGas: parseGwei('1') } : {};
 
 export const ESCROW_ABI = parseAbi([
   'function open(bytes32 id, address customer, uint96 amount, uint96 bond, bytes32 specHash, uint64 fundBy, uint64 deliverBy)',
@@ -53,7 +57,7 @@ export type EscrowState = (typeof STATES)[number];
 /** What the browser needs to pay into the escrow and decide from the customer's wallet. */
 export function escrowConfig() {
   if (!DEP) return { enabled: false as const };
-  return { enabled: true as const, network: NET, chainId: chain.id, chainName: NET === 'arc' ? 'Arc' : chain.name, rpc: RPC, explorer: EXPLORER, escrow: DEP.escrow, vault: DEP.vault, usdc: DEP.usdc };
+  return { enabled: true as const, network: NET, chainId: chain.id, chainName: NET === 'arc' ? 'Arc' : TESTNET ? 'Arc Testnet' : chain.name, rpc: BROWSER_RPC, explorer: EXPLORER, escrow: DEP.escrow, vault: DEP.vault, usdc: DEP.usdc };
 }
 
 export const jobKey = (orderId: string): Hex => keccak256(toBytes(orderId));

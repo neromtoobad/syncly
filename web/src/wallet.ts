@@ -29,7 +29,7 @@ const chainOf = (c: EscrowCfg): Chain => ({
   blockExplorers: c.explorer ? { default: { name: 'Arc explorer', url: c.explorer } } : undefined,
 });
 // Arc drops transactions priced under 20 gwei; set a floor so no wallet underprices them.
-const fees = (c: EscrowCfg) => (c.chainId === 5042 ? { maxFeePerGas: parseGwei('60'), maxPriorityFeePerGas: parseGwei('1') } : {});
+const fees = (c: EscrowCfg) => (c.chainId === 5042 || c.chainId === 5042002 ? { maxFeePerGas: parseGwei('60'), maxPriorityFeePerGas: parseGwei('1') } : {});
 
 /** Plain-English wallet errors. */
 export function walletError(e: any): string {

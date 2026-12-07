@@ -93,10 +93,12 @@ export type Snapshot = {
 };
 let last: Snapshot | null = null;
 export const snapshot = () => last;
+// The Arc testnet lane (Arc + Walrus): the agents' real balances are run by the mainnet service, so this CFO stays out.
+const LANE = () => DEP?.network === 'arc-testnet';
 /** A fresh read of the vault for the public page (read-only; at most every two minutes). */
 let refreshing: Promise<unknown> | null = null;
 export async function freshSnapshot() {
-  if (DEP && hasSeed() && !running && (!last || Date.now() - Date.parse(last.at) > 120_000)) {
+  if (DEP && !LANE() && hasSeed() && !running && (!last || Date.now() - Date.parse(last.at) > 120_000)) {
     refreshing ??= observe().then((s) => { last = s; }).catch(() => {}).finally(() => { refreshing = null; });
     await refreshing;
   }
@@ -304,7 +306,7 @@ FLOOR['content-pack'] = { ...FLOOR['content-pack'], writer: 0.35 };
  * Gateway, so Gateway is what has to be covered.)
  */
 export async function teamShortfall(service: string): Promise<string | undefined> {
-  if (DRY || !DEP || !hasSeed()) return undefined;
+  if (DRY || !DEP || LANE() || !hasSeed()) return undefined;
   const item = CATALOG.find((c) => c.id === service);
   if (!item) return undefined;
   const need = Object.entries(spendFor(service)).filter(([, v]) => (v ?? 0) > 0.0005) as [Role, number][];
@@ -338,7 +340,7 @@ async function tickNow(reason: string) {
   await Promise.race([tick(reason), new Promise((r) => setTimeout(r, Math.max(0, until - Date.now())))]);
 }
 export async function tick(reason = 'scheduled') {
-  if (running || !DEP || !hasSeed()) return;
+  if (running || !DEP || LANE() || !hasSeed()) return;
   running = true;
   try {
     let s = (last = await observe());

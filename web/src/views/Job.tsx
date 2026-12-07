@@ -13,6 +13,7 @@ import type { OfficeEvent } from '@/office/scene.ts';
 import { useRouter } from 'next/navigation';
 import { saveBusiness } from './BusinessForm.tsx';
 import { AnimatePresence, motion } from 'motion/react';
+import SealedCard from '@/components/SealedCard.tsx';
 
 /** The customer's order key, from their job link (the quote, or their email): it decides the job and opens a private
  *  report, so it goes on every call. */
@@ -376,7 +377,9 @@ export default function Job({ id }: { id: string }) {
   if (!o) return <main className="wrap section"><div className="skel" style={{ height: 480 }} /></main>;
   const q = o.quote;
 
-  const locked = !(o as any).released;
+  const sealed = (o as any).sealed as import('@/sealed.ts').Sealed | undefined;
+  // sealed on Walrus: the originals open from Walrus in the customer's browser (the card below), so media stays as previews here
+  const locked = !(o as any).released || (!!sealed && sealed.state !== 'failed');
   const canAct = o.keyed ? !!orderKey() : !!email; // orders since keys: the key in the link; older ones: the email
   const svc = services?.services.find((x) => x.id === o.service);
   const title = `${SERVICE_NAME[o.service] ?? o.service}${o.details?.name ? ` for ${o.details.name}` : ''}`;
@@ -519,6 +522,7 @@ export default function Job({ id }: { id: string }) {
             ) : <>{qaBox}<div className="deliverable" dangerouslySetInnerHTML={{ __html: html }} /></>}
           </section>
 
+          {sealed && <SealedCard orderId={o.id} sealed={sealed} own={!!orderKey()} accepted={o.status === 'accepted'} register={async (address) => { setO(await api<Order>(withK(`/api/orders/${o.id}/sui`), { method: 'POST', body: JSON.stringify({ address }) } as any)); }} />}
           {o.status === 'delivered' && (!hasMedia || reportFirst) && <a href="#decide" className="decidebar">Ready for your decision <b>Accept, revise or reject ↓</b></a>}
           {o.status === 'delivered' && <section className="card pad decisioncard" id="decide"><h3 className="t">Your decision</h3>{decisionPanel()}</section>}
           {o.status === 'accepted' && <div className="qa pass"><Avatar role="cfo" /><div>Accepted {o.decision?.by === 'auto' ? 'automatically after 48 h' : 'by you'} · {timeAgo(o.decision!.at)}. Thank you.{o.escrow?.closeTx && <> <Tx cfg={cfg} hash={o.escrow.closeTx}>Payment released on Arc</Tx></>}</div></div>}

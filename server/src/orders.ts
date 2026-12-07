@@ -25,6 +25,7 @@ import { creditsOf, ownerOf, referralFor, referralLeftUsd, stillValid } from './
 import { jobDir, makePreviews } from './release.ts';
 import { isPrivate } from './private.ts';
 import { blacklisted } from './payees.ts';
+import { grantAccess, revokeAccess, sealDelivery, sealedCommitment, type Sealed } from './walrus.ts';
 
 export type OrderStatus = 'quoted' | 'queued' | 'running' | 'held' | 'delivered' | 'revision' | 'accepted' | 'rejected' | 'failed' | 'declined' | 'expired';
 export type Order = {
@@ -73,6 +74,7 @@ export type Order = {
     chargeId?: string; paidAt?: string; paidNgn?: number; fundTx?: Hex; method?: string;
     refund?: { ngn: number; at: string; id?: string; status: string; bondNgn?: number };
   };
+  sealed?: Sealed; // the Arc + Walrus lane: originals sealed on Walrus, opened on Sui once accepted on Arc (walrus.ts)
   demo: boolean;
 };
 
@@ -91,7 +93,10 @@ export function saveOrder(o: Order) {
   writeFileSync(file(o.id), JSON.stringify(o, null, 2));
   // The moment a paid job is accepted its files are the customer's: the Messenger sends them.
   if (was !== 'accepted' && o.status === 'accepted' && o.payment?.mode === 'escrow') { const d = jobDir(o); if (d) void emailRelease(o, d); }
-  if (was !== 'delivered' && o.status === 'delivered') makePreviews(o);
+  if (was !== 'delivered' && o.status === 'delivered') { makePreviews(o); sealDelivery(o); }
+  // Sealed on Walrus: accepted on Arc → the customer's key is added on Sui; refunded or rejected → taken back.
+  if (was !== 'accepted' && o.status === 'accepted' && o.sealed) void grantAccess(o.id);
+  if (was !== o.status && o.sealed && (o.status === 'rejected' || (o.status === 'failed' && o.refund))) void revokeAccess(o.id);
   // A friend accepted the job they got free with a customer's code: that customer has earned a free job.
   if (was !== 'accepted' && o.status === 'accepted' && o.referral?.kind === 'invited') { const by = ownerOf(o.referral.code); if (by) void emailReferralEarned(by, o, creditsOf(by).left); }
   // A bank statement stays only while the customer may still ask for a revision: gone once they decide, or the order ends.
@@ -172,9 +177,24 @@ function promoLeft(): number {
   return Math.max(0, 2 - used);
 }
 
+// The Arc + Walrus lane (a testnet copy of Syncly): customers pay test USDC on Arc testnet, but the agents still pay
+// for their tools with real USDC on Arc mainnet. So it takes only the services that deliver media, a few jobs a day.
+export const LANE = process.env.OUTLAY_ESCROW_NET === 'arc-testnet' ? {
+  services: (process.env.LANE_SERVICES ?? 'ad-campaign,content-kit').split(',').map((x) => x.trim()),
+  perDay: Number(process.env.LANE_JOBS_PER_DAY ?? 3),
+} : null;
+function laneCheck(service: string) {
+  if (!LANE) return;
+  if (!LANE.services.includes(service)) throw new Error('This testnet copy of Syncly takes only the services that deliver media: Ad Campaign and Content Kit.');
+  const since = Date.now() - 24 * 3600_000;
+  const started = listOrders().filter((o) => Date.parse(o.createdAt) > since && (!['quoted', 'expired', 'declined'].includes(o.status) || (o.escrow && o.escrow.state !== 'Cancelled'))).length;
+  if (started >= LANE.perDay) throw new Error(`This testnet copy of Syncly takes ${LANE.perDay} jobs a day, and today's are taken. Try again tomorrow, or order on hiresyncly.site.`);
+}
+
 export function createQuote(input: { service: string; brief: string; email: string; details?: BusinessDetails; code?: string; referrals?: boolean }): Order {
   const item = CATALOG.find((c) => c.id === input.service);
   if (!item || !item.live) throw new Error('unknown or not-yet-live service');
+  laneCheck(item.id);
   const email = input.email.trim().toLowerCase();
   // One free job per email, on the services marked freeFirst (the Website). Demo orders, and free jobs we
   // failed to deliver, never use it up.
@@ -399,7 +419,7 @@ function specFor(o: Order, customer: Address) {
 }
 
 const busy = new Set<string>();
-async function locked<T>(id: string, f: () => Promise<T>): Promise<T> {
+export async function locked<T>(id: string, f: () => Promise<T>): Promise<T> {
   while (busy.has(id)) await new Promise((r) => setTimeout(r, 200));
   busy.add(id);
   try { return await f(); } finally { busy.delete(id); }
@@ -412,6 +432,7 @@ export function openEscrow(orderId: string, customer: string, fundMinutes = 30) 
     if (!o) throw new Error('not found');
     if (!chain.DEP) throw new Error('Escrow payment is not switched on yet.');
     if (!isAddress(customer)) throw new Error('That is not a wallet address.');
+    if (!o.escrow) laneCheck(o.service);
     if (o.escrow) {
       if (o.escrow.customer.toLowerCase() === customer.toLowerCase() && o.escrow.state === 'Open') return o;
       throw new Error('This quote already has an escrow for another wallet. Get a new quote.');
@@ -497,9 +518,13 @@ export function syncEscrow(orderId: string, tx?: string) {
       o.pendingNote = undefined;
       revise(o, note);
       return getOrder(orderId);
+    } else if (o.status === 'delivered' && c.state === 'Funded' && !e.submitTx && sealedCommitment(o) === undefined) {
+      // the originals are still being sealed on Walrus: submit once they are, so the hash names their blobs
+      sealDelivery(o);
     } else if (o.status === 'delivered' && c.state === 'Funded' && !e.submitTx) {
       const last = readJob(o.runs[o.runs.length - 1]);
-      e.deliverableHash = chain.hashText(last?.deliverable ?? '');
+      const sealed = sealedCommitment(o);
+      e.deliverableHash = chain.hashText((last?.deliverable ?? '') + (sealed ? `\n\n${sealed}` : ''));
       e.submitTx = (await chain.submitJob(e.id, e.deliverableHash)).hash;
       const after = await chain.readEscrow(e.id);
       e.state = after.state;

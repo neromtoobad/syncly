@@ -21,6 +21,7 @@ import { MAX_BYTES, allowUpload, readUpload, saveUpload } from './uploads.ts';
 import { addPhoto, applyPatch, editLinkFor, editorView, previewHtml, publishPatch, rerenderAll, setDomain, slugForHost, sourceBySlug, sourceByToken, undoLast, type SiteSource } from './site/edit.ts';
 import { checkDomain, domainsOn, dropDomain } from './domains.ts';
 import { connectDomain, domainState, domainTick, payForDomain } from './domain-billing.ts';
+import { SEAL_ON, registerCustomer, sealedView } from './walrus.ts';
 import { PREVIEW, SITE_GONE, SITE_RIBBON, jobDir, previewFile, released, teaser, withdrawn } from './release.ts';
 import { allowStatement, saveStatement, sweepStatements } from './statements.ts';
 import { LINKS, chowdeckHours, readChowdeck, samePhone } from './site/links.ts';
@@ -254,6 +255,7 @@ function view(id: string, c?: any) {
   const refer = mineView ? (() => { const code = issueCode(o.email); return code ? { ...creditsOf(o.email), code } : null; })() : null;
   const whole = { ...o, hold: boss ? o.hold : undefined, refer, privateKey: undefined, customerKey: undefined, keyed: !!o.customerKey, details, email: mask(o.email), runs, live: liveJobs.get(o.id) ?? null, team: [...(findService(o.service)?.team ?? [])], released: open, withdrawn: withdrawn(o), private: !!o.privateKey, unlocked: unlocked(o, c) };
   const own = boss || (!!c && !!o.customerKey && sameSecret(keyOf(c), o.customerKey));
+  (whole as any).sealed = sealedView(o, own);
   const notes = (st: any[] | undefined) => st?.map((x) => ({ ...x, note: hideContacts(String(x.note ?? '')) }));
   const base = own ? whole : {
     ...whole, brief: hideContacts(o.brief), details: hideDetails(o.details),
@@ -287,6 +289,16 @@ app.post('/api/orders/:id/start', async (c) => {
   } catch (e: any) {
     return c.json({ error: e.message }, 400);
   }
+});
+
+// Sealed delivery: the customer's browser registers the Sui key it made for this order (their order key proves who).
+app.post('/api/orders/:id/sui', async (c) => {
+  const o = getOrder(c.req.param('id'));
+  if (!o) return c.json({ error: 'not found' }, 404);
+  if (!isOwner(c) && !(o.customerKey && sameSecret(keyOf(c), o.customerKey))) return c.json({ error: NOT_CUSTOMER }, 403);
+  const { address } = await c.req.json().catch(() => ({}));
+  try { await registerCustomer(o.id, String(address ?? '')); return c.json(shown(c, view(o.id, c))); }
+  catch (e: any) { return c.json({ error: e.message }, 400); }
 });
 
 // Paid jobs: the CFO opens the escrow for the customer's wallet; the browser then approves and funds it.
@@ -459,6 +471,8 @@ app.get('/api/orders/:id/files/:name', async (c) => {
     const orig = dir && readdirSync(dir).find((x) => x === base || x.replace(/\.(png|jpe?g|webp)$/i, '.jpg') === base);
     try { f = orig ? await previewFile(o, orig) : undefined; } catch (e: any) { console.error(`preview ${o.id}/${base}: ${e?.message ?? e}`); return c.text('The preview is not ready. Try again in a minute.', 503); }
   } else {
+    // Sealed on Walrus: the original opens from Walrus in the customer's browser, never from our server.
+    if (SEAL_ON && !isOwner(c) && o.sealed?.files.some((x) => x.name === name && x.run === o.sealed!.run)) return c.text('This file is sealed on Walrus: open it with "Open original" on the job page.', 403);
     if (!full(o, c)) return c.text(withdrawn(o) ? 'This work was not kept, so its files are gone.' : released(o) ? "These files belong to the customer who ordered them: open the job from the link in your Syncly email." : 'Preview only: the full-quality file unlocks when you accept the work.', 403);
     const dir = jobDir(o);
     f = dir && join(dir, name);
