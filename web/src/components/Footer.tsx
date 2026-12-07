@@ -1,8 +1,13 @@
 'use client';
 import Link from 'next/link';
 import Logo from '@/components/Logo.tsx';
+import { useApi } from '@/lib.tsx';
+
+type Esc = { network?: string; explorer?: string; escrow?: string; vault?: string };
 
 export default function Footer() {
+  const esc = useApi<Esc>('/api/escrow').data;
+  const lane = esc?.network === 'arc-testnet'; // the Arc + Walrus testnet copy links its own testnet contracts
   return (
     <footer className="foot">
       <div className="foot__in">
@@ -40,7 +45,14 @@ export default function Footer() {
           </ul>
         </div>
         <div>
-          <h5 className="mono">On Arc</h5>
+          <h5 className="mono">{lane ? 'On Arc testnet' : 'On Arc'}</h5>
+          {lane ? (
+          <ul>
+            <li><a href={`${esc!.explorer}/address/${esc!.vault}`} target="_blank" rel="noreferrer">SynclyVault ↗</a></li>
+            <li><a href={`${esc!.explorer}/address/${esc!.escrow}`} target="_blank" rel="noreferrer">JobEscrow ↗</a></li>
+            <li><a href="https://hiresyncly.site">The real Syncly (mainnet)</a></li>
+          </ul>
+          ) : (
           <ul>
             <li><a href="https://explorer.arc.io/address/0x589e8ec9134777acecb83a9abdf018942ddc9f2b" target="_blank" rel="noreferrer">SynclyVault ↗</a></li>
             <li><a href="https://explorer.arc.io/address/0xde2ca0c975a1f5789f9b79fe578d43ccf417edbd" target="_blank" rel="noreferrer">JobEscrow ↗</a></li>
@@ -48,6 +60,7 @@ export default function Footer() {
             <li><a href="https://explorer.arc.io/address/0x2d9f8eb4bb30f89a92c5acbee68223ee572f3641" target="_blank" rel="noreferrer">PayVault ↗</a></li>
             <li><a href="/arc">Get USDC on Arc</a></li>
           </ul>
+          )}
         </div>
       </div>
       <div className="foot__base mono"><span>© 2026 Syncly</span><span>Settled in USDC on Arc</span></div>
