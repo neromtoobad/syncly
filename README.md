@@ -1,4 +1,100 @@
-# Syncly
+# Syncly: Sealed delivery on Walrus
+
+**You pay for the work on Arc, and the files you paid for open from Walrus, only for you, only once you accept.**
+
+Built for Canteen's **Arc + Walrus Challenge** (Dec 3–10, 2026). Syncly is an AI agency already live on Arc mainnet; this entry adds sealed delivery to it, on a testnet copy that moves test USDC on Arc testnet and stores every delivered file on Walrus through Morse.
+
+**Live (testnet copy):** [syncly-walrus-production.up.railway.app](https://syncly-walrus-production.up.railway.app) · **Video (≤3 min):** <!-- VIDEO_URL --> coming before Dec 10 · **Check it yourself:** `cd server && npx tsx scripts/check-walrus.ts` → 42 PASS
+
+**Proof:** 3 real jobs paid in test USDC on Arc testnet, 31 files sealed on Walrus with Seal, 31 access grants on Sui after acceptance, and a public Morse receipt for each job. Every transaction is in the table below and in [`evidence/arc-walrus-jobs.json`](evidence/arc-walrus-jobs.json).
+
+| Before you accept on Arc | After you accept on Arc |
+|---|---|
+| ![The Seal key servers refuse to open the file](docs/arc-walrus/refused.jpg) | ![The same card opens the original video from Walrus](docs/arc-walrus/opened.jpg) |
+| "Open original" asks the Seal key servers, and they refuse: this browser's key is not on the file's member list on Sui. | Syncly adds the key on Sui; the same button now fetches the encrypted file from Walrus, decrypts it in the browser and checks its fingerprint. |
+
+## For judges: check it in 2 minutes (no wallet needed)
+
+| Do this | You see |
+|---|---|
+| Open [job 2, the Ad Campaign](https://syncly-walrus-production.up.railway.app/job/ord_mxdcpmll_cc62) and scroll to **Sealed on Walrus** | 10 files, 3 of them videos, each with its Walrus blob, its Sui record, the sealing transaction and the "Access given" transaction. *Can open the files: Syncly and the customer.* No **Open** button: you are not the customer |
+| Click any **Sui record ↗** | A Morse `RecipientFile` on Sui; its `members` are Syncly's key and the customer's key, nobody else |
+| Click any **Walrus blob ↗**, or `curl https://aggregator.walrus-testnet.walrus.space/v1/blobs/cRPHg3RhbbM5AddR672CZ9TR2ZA3vycSyySLGcoPKSQ \| head -c 200` | The stored bytes are Seal ciphertext, not a video. Walrus alone gives nobody the file |
+| Open the **accept** link of any job below on arcscan | The escrow paying out 3 test USDC to Syncly's vault when the customer accepted |
+| `cd server && npm i && npx tsx scripts/check-walrus.ts` | 42 PASS lines: every Arc payment, every blob, every Sui record and member list, every grant, every receipt, and the Seal key servers **refusing a brand-new key** for each job, checked live |
+| [Order your own](https://syncly-walrus-production.up.railway.app/hire/ad-campaign) (needs a wallet with test USDC on Arc testnet, 3 jobs a day) | The whole flow: pay → watch the agents → refused → accept → opened |
+
+## The three jobs (all real, all on testnets)
+
+| Job | Arc testnet: JobEscrow | Walrus + Sui: one file of the job | Morse receipt |
+|---|---|---|---|
+| 1 · [Content Kit](https://syncly-walrus-production.up.railway.app/job/ord_mxd9ai1b_1650) · 11 files | [open](https://testnet.arcscan.app/tx/0x5045d24cdb0c3d440f655c4ceba2ae42f2d0a89d86b10b89f8e07010b12642c8) · [pay 3 USDC](https://testnet.arcscan.app/tx/0xcb83fa8c89696f663f8c354f66fb1d0455def6194c7aa46635970f94b2014aa3) · [deliver](https://testnet.arcscan.app/tx/0xfb26d88fcc982864d81f8c8869e7820c6df051f7f1ccbcc555a619b87d38e01b) · [accept](https://testnet.arcscan.app/tx/0xe462f86896668d408c617a1a6b6171add941c355c74a807da8ae78b8dc89261a) | `flyer-a4.png`: [blob](https://walruscan.com/testnet/blob/tqNi6TO5NYJStjczbZosnbkEexWLZkwiRDz6iZ6nrF8) · [record](https://suiscan.xyz/testnet/object/0xa242e101c38c7b1b72f7186324c9364364083378f9e6fbbb543970b1672c412c) · [sealed](https://suiscan.xyz/testnet/tx/DNGWSddAFepJET1XCRHDRoHn7uVyCLrd6FhJWR6Lo8ZE) · [access given](https://suiscan.xyz/testnet/tx/6CSebXnWnJ9UjoTQvHAFtVrcj8y8J1XXDLKxjv7eQuJL) | [delivered](https://suiscan.xyz/testnet/tx/JdUfVPjuMYKCxHtLnhc7nwdCPP1tuqwKDhxXRyks5Cw) → [accepted](https://suiscan.xyz/testnet/tx/28vn4SDmEyHBXoz5jwwFbBqnECV6hANtjjt5LjpYKom1) |
+| 2 · [Ad Campaign](https://syncly-walrus-production.up.railway.app/job/ord_mxdcpmll_cc62) · 10 files | [open](https://testnet.arcscan.app/tx/0x0a60b5b2d2cf1a2e150b95810fdd4f076b9c09c42f04831c992d1ab2deff7950) · [pay 3 USDC](https://testnet.arcscan.app/tx/0x28b74e641d2e2bff098f84a2464e7b8fdbfa2c4ef773bf29f8bcae151885a242) · [deliver](https://testnet.arcscan.app/tx/0x9ceeaf78ebbc8a31d19db5f0f3ba60b5cf294e94ef9a5b853588a7855d66d237) · [accept](https://testnet.arcscan.app/tx/0x56d1d85c6b67216b712b208f5b106c087662f88b120ca8eb76a571cd53b1445d) | `ad-video-landscape.mp4`: [blob](https://walruscan.com/testnet/blob/AmBIEBU3dXu2aJgcl_ixkv1FueOAeb3BeXDCzBEvO6Q) · [record](https://suiscan.xyz/testnet/object/0x5a769925d869ddeb51ef068213c4e6c4f7dc66cc2d1c9457a3fdf15954ed64b8) · [sealed](https://suiscan.xyz/testnet/tx/GLPceHByQ89bxeug8CT6LAwb5UcTNkjSncUzxGNpBSL) · [access given](https://suiscan.xyz/testnet/tx/JDmAsJmW3XRxry5GYxQLzTn2uunXpw4e6uR9TVv5vySg) | [delivered](https://suiscan.xyz/testnet/tx/7wbX9LMBPUXJ5kfkkXArvdLEhzuNuaxWoauDKHdwPEz3) → [accepted](https://suiscan.xyz/testnet/tx/HYD8yqK6KsUGJpgMWf8U3zPhScjmY3Ttt991KnQVSBS8) |
+| 3 · [Ad Campaign](https://syncly-walrus-production.up.railway.app/job/ord_mxddfiiv_7a11) · 10 files | [open](https://testnet.arcscan.app/tx/0xeb6b7982fc999231cf75c6f4d927fc223169968f9e22c58595da74643380eb0e) · [pay 3 USDC](https://testnet.arcscan.app/tx/0x18b8de4927da492062b7fa43d76e3f682485d1fd5e9c56ed2b41ee1263e4d1b6) · [deliver](https://testnet.arcscan.app/tx/0xe7d04e0ccd10b4074bfb2cd1822336ca4ffc383781176a38888342735c0156ed) · [accept](https://testnet.arcscan.app/tx/0xbb492c4c26ca28369ebbe3e18984497d377dd6405ef0fbada54b696098fa1be7) | `ad-video-landscape.mp4`: [blob](https://walruscan.com/testnet/blob/kda3QZpwnF6N-cNhllxcpnq3ERDSQX5R3_Hm-WW2JYI) · [record](https://suiscan.xyz/testnet/object/0x3c65bd40e35fd0580b56110a1967fbe7aac7c14582c6c96718c4031640cd8429) · [sealed](https://suiscan.xyz/testnet/tx/66DGiRQrpQurUmWpfpQ98jHb67jtgs6tmBmJSGvGXzx9) · [access given](https://suiscan.xyz/testnet/tx/75o5ttz1ynsCuD44tpXQVmb9nL6AMwkbqGtfsjebkDPg) | [delivered](https://suiscan.xyz/testnet/tx/STDvKVmq7maL7AufmU6B7xsARvrE9RjuQVSQGSbN7tA) → [accepted](https://suiscan.xyz/testnet/tx/A9XkaGR3uU6A8H5FYvb9b931LdfRvJyaYpjZtZQQZiW4) |
+
+The receipts live in one Morse publication, **"Syncly jobs"** ([0x521e74e6…](https://suiscan.xyz/testnet/object/0x521e74e657e68607a8f4def96c93ae809ae7391badaaaa44943f69ff5b56f04e)): one entry per job, one immutable revision per step. Contracts on Arc testnet, both with verified source: [JobEscrow](https://testnet.arcscan.app/address/0x0bf715e3d1011a4792cbe21801a65b19106073a5) and [SynclyVault](https://testnet.arcscan.app/address/0xeedde4d46c42cd088c9084b45285f4dd0eaf1b4f) ([`deployments/arc-testnet.json`](deployments/arc-testnet.json)).
+
+## How it works
+
+1. **Pay on Arc.** The customer pays 3 test USDC into `JobEscrow` on Arc testnet. The job page makes a Sui key for this order in their browser and registers its address with the order ([`web/src/sealed.ts` L21-L32](web/src/sealed.ts#L21-L32), [`server/src/walrus.ts` L186-L195](server/src/walrus.ts#L186-L195)).
+2. **Seal on Walrus.** When the agents deliver, every original file (videos and images) is encrypted with Seal and stored on Walrus as a Morse **recipient file**: `uploadEncryptedRecipientFileFromBytes`, with Syncly's key as the only member ([`server/src/walrus.ts` L99-L134](server/src/walrus.ts#L99-L134)). Before it accepts, the customer judges the work from watermarked previews two-thirds the size; the server refuses to hand out the originals ([`server/src/api.ts` L475](server/src/api.ts#L475)).
+3. **Bind the delivery to the blobs.** The CFO submits the delivery to the escrow only once sealing is done, and the escrow's `deliverableHash` covers every sealed blob: `walrus:<blobId> sui:<fileId> sha256:<file>` ([`server/src/walrus.ts` L137-L144](server/src/walrus.ts#L137-L144), [`server/src/orders.ts` L521-L530](server/src/orders.ts#L521-L530)). What the customer accepts on Arc names exactly which Walrus files they are buying.
+4. **Accept on Arc, open on Sui.** When the escrow emits `JobAccepted`, Syncly calls Morse `addRecipient` for the customer's key on every file ([`server/src/orders.ts` L96-L99](server/src/orders.ts#L96-L99), [`server/src/walrus.ts` L146-L164](server/src/walrus.ts#L146-L164)). On a reject or refund it calls `removeRecipient` instead ([L167-L183](server/src/walrus.ts#L167-L183)).
+5. **Open in the browser.** "Open original" fetches the ciphertext from a Walrus aggregator, signs a Seal session with the order's key and asks the key servers, which check the member list on Sui live. A fresh Seal client per open, so no key cached for one person can open a file for another ([`web/src/sealed.ts` L42-L72](web/src/sealed.ts#L42-L72), card: [`web/src/components/SealedCard.tsx`](web/src/components/SealedCard.tsx)).
+6. **Keep a public receipt.** Each job gets an entry in the Morse publication "Syncly jobs" (`createPublication`, `createCollection`, `addEntryFromBytes`), and each step adds a revision (`walrus.uploadBlob` + `publishDirect`) that names the Arc transactions ([`server/src/walrus.ts` L201-L266](server/src/walrus.ts#L201-L266)).
+
+## Claims
+
+| Claim | Code | Check |
+|---|---|---|
+| Moves USDC on Arc testnet | [`server/src/escrow.ts` L23-L27](server/src/escrow.ts#L23-L27), [`deployments/arc-testnet.json`](deployments/arc-testnet.json) | pay and accept links above; `check-walrus.ts` finds the USDC transfers in and out |
+| Stores content on Walrus through Morse | [`server/src/walrus.ts` L113](server/src/walrus.ts#L113) | 31 blobs, 31 `RecipientFile` objects |
+| Files are unreadable until acceptance | [`server/src/walrus.ts` L113-L117](server/src/walrus.ts#L113-L117) (`recipients: []`), [`server/src/api.ts` L475](server/src/api.ts#L475) | refused screenshot; `check-walrus.ts` gets `no-access` for a new key |
+| Acceptance on Arc opens the files on Sui | [`server/src/walrus.ts` L146-L164](server/src/walrus.ts#L146-L164) | 31 "access given" transactions, all after the accept transaction |
+| The escrow commits to the Walrus blobs | [`server/src/orders.ts` L526-L527](server/src/orders.ts#L526-L527) | the hash is in each deliver transaction's input |
+| Decryption happens in the customer's browser, with a key only that browser holds | [`web/src/sealed.ts`](web/src/sealed.ts) | the server never receives the order's Sui secret key, only its address ([`server/src/api.ts` L295-L300](server/src/api.ts#L295-L300)) |
+| A public receipt per job on Morse | [`server/src/walrus.ts` L237-L266](server/src/walrus.ts#L237-L266) | 3 entries, 6 revisions |
+
+## Trust model and limits
+
+- **Syncly's server adds the customer.** Sui can't read Arc, so a watcher on Syncly's server sees `JobAccepted` on Arc and calls `addRecipient` on Sui. If it didn't, the customer still holds an on-chain record (the escrow's `deliverableHash`) of exactly which Walrus blobs they paid for. Anyone can check each file's member list on Sui.
+- **Syncly can always open its own deliveries.** One Sui key owns every `RecipientFile` and is a member of each, so Syncly can re-deliver or re-grant. Nobody else can: not Walrus, not a visitor, not another customer.
+- **The customer's key lives in one browser** (localStorage). Clear it and the files can't be opened there; the order accepts one key, so re-granting to a new browser needs Syncly. The page says this and offers **Download** after opening.
+- **A refund removes access, but not files already opened.** That code path (`removeRecipient`) is written but hasn't run live: none of the three jobs was refunded.
+- **Testnet only.** Seal on mainnet needs commercial key-server credentials, so this runs as a capped testnet copy: Arc testnet + Sui/Walrus testnet, 3 jobs a day, Ad Campaign and Content Kit only ([`server/src/orders.ts` L182-L192](server/src/orders.ts#L182-L192)). Walrus storage is bought for 30 epochs (about a month on testnet).
+- **The agents' own tool bills are real.** The agents pay for their tools in real USDC on Arc mainnet, as on the live product (about 1 USDC a job). The CFO's mainnet treasury moves are turned off on this copy ([`server/src/cfo/treasury.ts`](server/src/cfo/treasury.ts), `LANE()`).
+
+## Rules check
+
+| The challenge asks for | Here |
+|---|---|
+| "move USDC on Arc testnet" | 12 escrow transactions on Arc testnet across 3 jobs; 9 test USDC paid in and released |
+| "store content on Walrus through Morse" | 31 delivered files as Morse recipient files on Walrus, plus a Morse publication of receipts |
+| "adding storage to an Arc project you already have" counts | Syncly has run on Arc mainnet since Sep 28, 2026; this adds sealed delivery to it |
+
+## Built for this challenge
+
+Branch [`arc-walrus`](https://github.com/neromtoobad/syncly/tree/arc-walrus), cut from `main` at tag [`arc-walrus-start`](https://github.com/neromtoobad/syncly/tree/arc-walrus-start) (Dec 6). Everything for this entry is in [the diff](https://github.com/neromtoobad/syncly/compare/arc-walrus-start...arc-walrus). It was tested end to end first (a Morse spike outside the repo on Dec 7, then [`server/scripts/walrus-e2e.ts`](server/scripts/walrus-e2e.ts)) and committed as one feature commit, followed by small fixes; the history is not rewritten.
+
+| New for this entry | File |
+|---|---|
+| Sealing, access, receipts | [`server/src/walrus.ts`](server/src/walrus.ts) |
+| Browser key and decryption | [`web/src/sealed.ts`](web/src/sealed.ts), [`web/src/components/SealedCard.tsx`](web/src/components/SealedCard.tsx) |
+| Hooks into the order and escrow flow | [`server/src/orders.ts`](server/src/orders.ts), [`server/src/api.ts`](server/src/api.ts) |
+| Arc testnet lane (contracts, RPC, caps, banner) | [`deployments/arc-testnet.json`](deployments/arc-testnet.json), [`server/src/escrow.ts`](server/src/escrow.ts), [`web/src/components/LaneBar.tsx`](web/src/components/LaneBar.tsx) |
+| Tests and checks | [`server/scripts/walrus-e2e.ts`](server/scripts/walrus-e2e.ts), [`server/scripts/check-walrus.ts`](server/scripts/check-walrus.ts), [`evidence/arc-walrus-jobs.json`](evidence/arc-walrus-jobs.json) |
+
+Packages: `@arcadiasystems/morse-sdk` 0.12.0 with `@mysten/sui` 2.39.1, `@mysten/seal` 1.5.4 and `@mysten/walrus` 1.2.39 (the versions Morse pins).
+
+**Run the lane yourself:** set `OUTLAY_ESCROW_NET=arc-testnet`, `WALRUS_SEAL=1` and `SUI_OWNER_KEY` (a Sui testnet key with SUI and WAL), then follow [Run it](#run-it). `WALRUS_EPOCHS`, `LANE_JOBS_PER_DAY` and `LANE_SERVICES` are optional.
+
+**AI usage:** built with Claude Code, which wrote the code from our design, ran the spike and the tests, deployed the lane and drove the checks in this README. The three jobs were paid and accepted by a person, from their own wallet.
+
+---
+
+The rest of this README describes Syncly as a whole: the live product on Arc mainnet.
+
+# Syncly: the whole product
 
 **AI agents do the work. An AI CFO runs the money.**
 
