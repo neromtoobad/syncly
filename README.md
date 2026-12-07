@@ -4,7 +4,7 @@
 
 Built for Canteen's **Arc + Walrus Challenge** (Dec 3–10, 2026). Syncly is an AI agency already live on Arc mainnet; this entry adds sealed delivery to it, on a testnet copy that moves test USDC on Arc testnet and stores every delivered file on Walrus through Morse.
 
-**Live (testnet copy):** [syncly-walrus-production.up.railway.app](https://syncly-walrus-production.up.railway.app) · **Video (≤3 min):** <!-- VIDEO_URL --> coming before Dec 10 · **Check it yourself:** `cd server && npx tsx scripts/check-walrus.ts` → 42 PASS
+**Live (testnet copy):** [syncly-walrus-production.up.railway.app](https://syncly-walrus-production.up.railway.app) · **Video (2:37):** [youtu.be/mqPwgM286tA](https://youtu.be/mqPwgM286tA) · **Check it yourself:** `cd server && npx tsx scripts/check-walrus.ts` → 42 PASS
 
 **Proof:** 3 real jobs paid in test USDC on Arc testnet, 31 files sealed on Walrus with Seal, 31 access grants on Sui after acceptance, and a public Morse receipt for each job. Every transaction is in the table below and in [`evidence/arc-walrus-jobs.json`](evidence/arc-walrus-jobs.json).
 
