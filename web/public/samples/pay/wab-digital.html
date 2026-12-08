@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Syncly Pay sample for Wab Digital</title><meta name="robots" content="noindex">
+<meta name="description" content="A sample of Syncly Pay for Wab Digital: an invoice and a weekly cash report. Example figures.">
+<link rel="icon" href="/favicon.svg"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#FBF9F4;--ink:#13271C;--deep:#0F2A1E;--leaf:#A3E36A;--leaf-ink:#2E7A38;--soft:#ECF6E2;--line:#E7E2D6;--muted:#66726A}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:0 22px}
+header{display:flex;align-items:center;justify-content:space-between;padding:20px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
+.brand img{width:28px;height:28px}.brand small{color:var(--muted);font-weight:500}
+.tag{font:500 12px/1 'Geist Mono',monospace;background:var(--soft);color:var(--leaf-ink);border:1px solid #cfe8b8;padding:7px 10px;border-radius:99px}
+.note{margin:26px 0 0;padding:14px 16px;border:1px solid var(--line);border-left:4px solid var(--leaf);background:#fff;border-radius:10px;font-size:14px;color:var(--muted)}
+.note b{color:var(--ink)}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.08;letter-spacing:-.03em;margin:30px 0 10px;font-weight:600}
+h1 em{font:italic 400 1.08em 'Instrument Serif',serif;color:var(--leaf-ink)}
+.lede{color:var(--muted);max-width:620px;margin:0}
+h2{font-size:13px;font-family:'Geist Mono',monospace;font-weight:500;color:var(--muted);margin:44px 0 12px;letter-spacing:.02em}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px}
+.say{font-size:15px;background:var(--deep);color:#EAF3E3;border-radius:14px;padding:16px 18px;margin-bottom:14px}
+.say span{display:block;font:500 11px 'Geist Mono',monospace;color:var(--leaf);margin-bottom:6px}
+.inv-top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.inv-top div{font-size:14px}.inv-top b{display:block;font-size:12px;color:var(--muted);font-weight:500;font-family:'Geist Mono',monospace}
+table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;border-bottom:1px solid var(--line);padding:8px 6px}
+td{padding:9px 6px;border-bottom:1px solid var(--line)}td.n,th.n{text-align:right;white-space:nowrap}
+.total td{border:0;font-weight:600;font-size:15px;padding-top:14px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.chips span{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:5px 10px;color:var(--muted)}
+.mail{font-size:15px}.mail .subj{font-weight:600;font-size:17px;margin-bottom:4px}.mail .from{color:var(--muted);font-size:13px;margin-bottom:16px}
+.mail p{margin:0 0 12px}
+.figs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+.figs div{background:var(--soft);border-radius:12px;padding:12px}.figs b{display:block;font-size:20px;letter-spacing:-.02em}.figs span{font-size:12px;color:var(--muted)}
+.team{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.team div{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;font-size:14px}.team b{display:block}
+.cta{margin:40px 0 56px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.btn{background:var(--deep);color:#fff;text-decoration:none;padding:12px 18px;border-radius:99px;font-weight:500}
+.muted{color:var(--muted);font-size:13px}
+@media(max-width:620px){.figs{grid-template-columns:repeat(2,1fr)}}
+</style></head><body><div class="wrap">
+<header><a class="brand" href="https://hiresyncly.site/pay"><img src="/brand/mark.svg" alt="">Syncly <small>Pay</small></a><span class="tag">Sample · example figures</span></header>
+<div class="note"><b>A sample made for Wab Digital.</b> You haven’t signed up, and none of this is your real business: the clients, amounts and dates are examples, to show what Syncly Pay would send you each week.</div>
+<h1>Your invoices and your week’s cash, <em>handled.</em></h1>
+<p class="lede">Digital marketing agency · Ikoyi, Lagos. Syncly’s agents write and send your invoices, chase late payers, check who you pay, and every Monday your CFO tells you where your money stands.</p>
+
+<h2>01 · AN INVOICE, FROM ONE SENTENCE</h2>
+<div class="say"><span>YOU TYPE</span>“invoice Oakleaf Foods ₦850,000 for the December social media retainer and ad management, due on the 5th”</div>
+<div class="card">
+<div class="inv-top"><div><b>FROM</b>Wab Digital</div><div><b>TO</b>Oakleaf Foods (example client)</div><div><b>INVOICE</b>SP-WAB-0142</div><div><b>DUE</b>5 January</div></div>
+<table><tr><th>Item</th><th class=n>Qty</th><th class=n>Price</th><th class=n>Amount</th></tr><tr><td>Social media management, December</td><td class=n>1</td><td class=n>₦550,000</td><td class=n>₦550,000</td></tr><tr><td>Paid ads management (Meta + Google)</td><td class=n>1</td><td class=n>₦300,000</td><td class=n>₦300,000</td></tr>
+<tr class="total"><td colspan=3>Total</td><td class=n>₦850,000<br><span class="muted">610.63 USDC</span></td></tr></table>
+<div class="chips"><span>Pay link sent by email and WhatsApp</span><span>Paid straight to your wallet, in USDC on Arc</span><span>Booked on InvoiceBook: amount and payee can’t be changed</span><span>Syncly fee 0.5% (3.05 USDC)</span></div>
+</div>
+
+<h2>02 · YOUR MONDAY REPORT, FROM THE CFO</h2>
+<div class="card mail"><div class="subj">Your week: +1,022.99 USDC, 1 invoice overdue</div><div class="from">From your CFO at Syncly Pay · Monday, 8:00</div>
+<div class="figs"><div><b>+₦1,424,000</b><span>net, last 7 days</span></div><div><b>₦2,050,000</b><span>money in</span></div><div><b>₦626,000</b><span>money out</span></div><div><b>1</b><span>invoices overdue</span></div></div>
+<p>Hi Wab Digital, here is your week in Syncly Pay, from your CFO.</p><p>Last 7 days: ₦2,050,000 (1,472.70 USDC) in from 2 invoices, ₦626,000 (449.71 USDC) out on 3 bills (2 paid by autopay). Net +₦1,424,000 (1,022.99 USDC).</p><p>Overdue: Bluewave Fitness retainer owes ₦600,000 (431.03 USDC), 12 days late. The Messenger has been reminding them; a call from you usually works faster.</p><p>Next 7 days: ₦900,000 (646.55 USDC) due in from 1 invoice and ₦370,000 (265.80 USDC) due out on 2 bills, so +₦530,000 (380.75 USDC) if everyone pays on time.</p><p>Screening: everyone you paid or were paid by is checked daily against Circle’s USDC blacklist. Nothing found.</p><p>Syncly’s fee this week: 7.36 USDC (0.5% of what you were paid).</p>
+<p class="muted">Your desk, with every invoice, bill and on-chain receipt, is one link away.</p></div>
+
+<h2>03 · WHO DOES THE WORK</h2>
+<div class="team"><div><b>Writer</b>Turns your sentence into the invoice</div><div><b>Analyst</b>Reads a photo of a supplier’s bill</div><div><b>Investigator</b>Checks a payee before you pay: blacklist, changed account, duplicates</div><div><b>CFO</b>Books it, pays approved bills, writes your week</div><div><b>Messenger</b>Sends, reminds and sends receipts</div></div>
+
+<div class="cta"><a class="btn" href="https://hiresyncly.site/pay">Set up Syncly Pay</a><span class="muted">Sample prepared by Syncly · December 2026 · figures are examples</span></div>
+</div></body></html>
