@@ -5,7 +5,8 @@
 //                                            ↘ held (the owner looks first) → delivered | queued (run again)
 //                                            ↘ failed (refund + bond)
 // Payment modes: 'promo' (first job free, no escrow), 'simulated' (demo mode only, clearly labelled),
-// 'escrow' (JobEscrow on Arc). An escrow order follows the chain: syncEscrow() reads the job's on-chain
+// 'escrow' (JobEscrow on Arc), 'sample' (the owner's sample for a prospect: the house pays the tools, nobody is
+// charged, and it never counts as a customer or a job anywhere; see createSample). An escrow order follows the chain: syncEscrow() reads the job's on-chain
 // state and mirrors it here. Only the customer's wallet can accept, revise or reject.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { deleteStatements } from './statements.ts';
@@ -38,7 +39,8 @@ export type Order = {
   createdAt: string;
   quote: Quote;
   status: OrderStatus;
-  payment?: { mode: 'promo' | 'simulated' | 'escrow'; at: string; tx?: string };
+  payment?: { mode: 'promo' | 'simulated' | 'escrow' | 'sample'; at: string; tx?: string };
+  sample?: { for: string; at: string }; // made by the owner to show a business that never ordered (createSample)
   referral?: { kind: 'invited' | 'reward'; code: string }; // free through a friend's promo code, or earned by referring (referrals.ts)
   codeNote?: string; // why a promo code typed on the order didn't apply
   runs: string[];
@@ -112,7 +114,7 @@ export function orderEventData(o: Order, status: string = o.status) {
 /** Recent orders rebuilt as the exact event sequence they produced, for the office's replay mode. */
 export function replay(limit = 6, only?: string) {
   const out: { id: string; service: string; events: { at: string; type: string; orderId: string; data: any }[] }[] = [];
-  for (const o of listOrders().filter((x) => x.demo === DRY && x.runs.length && (!only || x.id === only)).slice(0, limit)) {
+  for (const o of listOrders().filter((x) => x.demo === DRY && !x.sample && x.runs.length && (!only || x.id === only)).slice(0, limit)) {
     const ev: { at: string; type: string; orderId: string; data: any }[] = [];
     if (o.payment) ev.push({ at: o.payment.at, type: 'order', orderId: o.id, data: orderEventData(o, 'queued') });
     for (const r of o.runs) {
@@ -149,7 +151,7 @@ export function readJob(jobId: string): any | undefined {
 // ---------------------------------------------------------------- history for the CFO
 
 function historyFor(service: string) {
-  const orders = listOrders().filter((o) => o.service === service && o.demo === DRY);
+  const orders = listOrders().filter((o) => o.service === service && o.demo === DRY && !o.sample);
   const costs: number[] = [];
   for (const o of orders) for (const r of o.runs) { const j = readJob(r); if (j?.status === 'delivered') costs.push(j.spentUsd); }
   return {
@@ -162,7 +164,7 @@ function historyFor(service: string) {
 /** Free BOND cover: read from the vault when escrow is on; otherwise the policy number stands in (3 USDC). */
 function bondPoolFree(): number {
   if (chain.DEP) return chain.bondFreeUsd() ?? 0;
-  const open = listOrders().filter((o) => o.demo === DRY && o.payment?.mode !== 'promo' && ['queued', 'running', 'held', 'delivered', 'revision'].includes(o.status));
+  const open = listOrders().filter((o) => o.demo === DRY && !o.sample && o.payment?.mode !== 'promo' && ['queued', 'running', 'held', 'delivered', 'revision'].includes(o.status));
   return Math.max(0, 3 - open.reduce((s, o) => s + o.quote.bondUsd, 0));
 }
 /** Free jobs get 2 USDC of tools a week (a rolling 7 days, the CFO's planning period). */
@@ -264,7 +266,7 @@ async function run(o: Order) {
     void emailHold(fresh, findService(fresh.service)?.name ?? fresh.service, job.hold.notes, releaseBy);
     return;
   }
-  if (job.status === 'delivered') await emailDelivery(job, o).catch(() => {}); // the Messenger emails the delivery (never fails the job)
+  if (job.status === 'delivered' && !fresh.sample) await emailDelivery(job, o).catch(() => {}); // the Messenger emails the delivery (never fails the job)
   if (job.status === 'delivered') {
     fresh.status = 'delivered';
     fresh.deliveredAt = new Date().toISOString();
@@ -382,9 +384,34 @@ export function retry(o: Order) {
   void run(o);
 }
 
+/** A sample for a prospect: work the owner runs to show a business what Syncly can do, before it has ordered.
+ *  The house pays the tools from the agents' own wallets, like a free job, but nobody is charged and it is never
+ *  counted: it stays out of the traction report, the customer count, the office replay, the CFO's pricing history and
+ *  the agents' records, and its job page says it is a sample. Nothing is emailed; the owner shares the link. */
+export function createSample(input: { service: string; brief: string; details?: BusinessDetails; email: string; for: string }): Order {
+  const item = CATALOG.find((c) => c.id === input.service);
+  if (!item || !item.live) throw new Error('unknown or not-yet-live service');
+  const q = quote({
+    service: item.id, priceUsd: item.priceUsd, listedCostUsd: item.listedCostUsd, history: historyFor(item.id),
+    bondPoolFreeUsd: bondPoolFree(), firstJobForCustomer: true, promoLeftUsd: 99, deliverHours: 1,
+  });
+  const at = new Date().toISOString();
+  const o: Order = {
+    id: `ord_${Date.now().toString(36)}_${randomBytes(2).toString('hex')}`,
+    service: item.id, brief: input.brief.trim().slice(0, 6000), ...(input.details ? { details: input.details } : {}),
+    email: input.email.trim().toLowerCase(), createdAt: at,
+    quote: { ...q, promo: true, priceUsd: 0, bondUsd: 0, bondBps: 0, decision: 'quote' as Quote['decision'] },
+    status: 'queued', runs: [], demo: DRY, sample: { for: input.for.trim().slice(0, 120), at }, payment: { mode: 'sample', at },
+    customerKey: randomBytes(12).toString('base64url'),
+  };
+  saveOrder(o);
+  void run(o);
+  return o;
+}
+
 /** Silence means yes: delivered orders auto-accept after 48h (the escrow does the same on-chain). */
 export function autoAcceptDue(windowMs = 48 * 3600_000) {
-  for (const o of listOrders()) if (!o.escrow && o.status === 'delivered' && o.deliveredAt && Date.now() - Date.parse(o.deliveredAt) > windowMs) decide(o, 'accept', undefined, 'auto');
+  for (const o of listOrders()) if (!o.escrow && !o.sample && o.status === 'delivered' && o.deliveredAt && Date.now() - Date.parse(o.deliveredAt) > windowMs) decide(o, 'accept', undefined, 'auto');
 }
 
 // ---------------------------------------------------------------- escrow on Arc

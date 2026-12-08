@@ -14,7 +14,7 @@ const cell = (s: string) => s.replace(/\|/g, '/').replace(/\n/g, ' ');
 
 export function tractionReport(opts: { money?: boolean } = {}) {
   const money = !!opts.money;
-  const quotes = listOrders().filter((o) => !o.demo);
+  const quotes = listOrders().filter((o) => !o.demo && !o.sample); // a prospect's sample is nobody's order
   // an order counts once work was started (free or paid); quotes nobody took up are counted separately
   const orders = quotes.filter((o) => o.payment).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const rows: string[] = [];

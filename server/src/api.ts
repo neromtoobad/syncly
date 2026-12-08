@@ -27,7 +27,7 @@ import { LINKS, chowdeckHours, readChowdeck, samePhone } from './site/links.ts';
 import { FORMATS, countScan, posterHtml, posterTargets, scanStats, type PosterOpts } from './site/poster.ts';
 import { renderPoster } from './browser.ts';
 import { nairaDecide, nairaFollowUp, nairaQuote, nairaStatus, onBachsEvent, startNaira, verifyBachs } from './naira.ts';
-import { autoAcceptDue, holdsDue, sendHeld, rerunHeld, createQuote, decide, isCustomer, saveOrder, NOT_CUSTOMER, publicBrief, sameSecret, redoOnTheHouse, escrowPending, getOrder, listOrders, noteForRevision, openEscrow, readJob, replay, resumeInterrupted, retry, start, syncEscrow, type Order } from './orders.ts';
+import { autoAcceptDue, holdsDue, sendHeld, rerunHeld, createQuote, createSample, decide, isCustomer, saveOrder, NOT_CUSTOMER, publicBrief, sameSecret, redoOnTheHouse, escrowPending, getOrder, listOrders, noteForRevision, openEscrow, readJob, replay, resumeInterrupted, retry, start, syncEscrow, type Order } from './orders.ts';
 import { cleanCode, creditsOf, issueCode, ownerOf, referralLeftUsd, referralReport, REFERRAL_WEEKLY_USD } from './referrals.ts';
 import { escrowConfig, refreshBondFree } from './escrow.ts';
 import { MODE as CFO_MODE, POLICY as CFO_POLICY, freshSnapshot, reclaimSurplus, startTreasury, teamShortfall, tick as cfoTick } from './cfo/treasury.ts';
@@ -180,6 +180,29 @@ app.post('/api/quote', async (c) => {
   } catch (e: any) {
     return c.json({ error: e.message }, 400);
   }
+});
+
+// The owner's sample for a prospect (orders.ts createSample): a business that hasn't ordered, shown what the team can
+// do. The house pays the tools; it is never counted as a customer or a job. Same form and brief as a quote.
+app.post('/api/samples', async (c) => {
+  if (!isOwner(c)) return c.json({ error: 'owner only' }, 401);
+  if (!DRY && !hasSeed()) return c.json({ error: 'The team is still clocking in. Try again in a few minutes.' }, 503);
+  const b = await c.req.json().catch(() => ({} as any));
+  const service = String(b.service ?? '');
+  let brief = String(b.brief ?? ''), details: BusinessDetails | undefined;
+  if (b.details) {
+    try { details = cleanDetails(b.details, service); } catch (e: any) { return c.json({ error: e.message }, 400); }
+    brief = `${detailsBrief(details, service)}${brief.trim() ? `\n\n${brief.trim()}` : ''}`;
+  }
+  if (brief.trim().length < 20) return c.json({ error: 'Tell us a bit more: at least a sentence.' }, 400);
+  const who = String(b.for ?? details?.name ?? '').trim();
+  if (!who) return c.json({ error: 'Name the business this sample is for.' }, 400);
+  try {
+    const unfunded = await teamShortfall(service);
+    if (unfunded) return c.json({ error: unfunded }, 409);
+    const o = createSample({ service, brief, details, for: who, email: String(b.email ?? 'samples@hiresyncly.site') });
+    return c.json({ ...view(o.id, c), customerKey: o.customerKey });
+  } catch (e: any) { return c.json({ error: e.message }, 400); }
 });
 
 // Photos and logos for an order: re-encoded on our server (which strips camera metadata) before storing.

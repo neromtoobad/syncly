@@ -23,12 +23,12 @@ function Stepper({ o }: { o: Order }) {
   const st = o.status;
   const working = ['queued', 'running', 'revision'].includes(st);
   const steps: { label: string; note: string; cls: string }[] = [
-    { label: 'Ordered', note: o.payment ? (o.payment.mode === 'promo' ? 'Free first job' : o.payment.mode === 'simulated' ? 'Paid (demo)' : o.naira ? 'Paid in naira' : 'Paid into escrow') : o.naira?.status === 'open' ? 'Awaiting naira' : 'Quoted', cls: 'done' },
+    { label: 'Ordered', note: o.payment ? (o.sample ? 'A sample by Syncly' : o.payment.mode === 'promo' ? 'Free first job' : o.payment.mode === 'simulated' ? 'Paid (demo)' : o.naira ? 'Paid in naira' : 'Paid into escrow') : o.naira?.status === 'open' ? 'Awaiting naira' : 'Quoted', cls: 'done' },
     st === 'held'
       ? { label: 'Final check', note: 'Before it reaches you', cls: 'now' }
       : { label: st === 'revision' || (working && o.revisionNote) ? 'Revising' : 'Team working', note: working ? 'Live now' : `${o.runs.length} run${o.runs.length === 1 ? '' : 's'}`, cls: working ? 'now' : 'done' },
     { label: st === 'failed' ? 'Not delivered' : 'Delivered', note: o.deliveredAt ? timeAgo(o.deliveredAt) : st === 'failed' ? 'Refund + bond' : 'Soon', cls: st === 'failed' ? 'bad' : o.deliveredAt ? 'done' : '' },
-    {
+    o.sample ? { label: 'Sample', note: 'Not ordered yet', cls: o.deliveredAt ? 'done' : '' } : {
       label: st === 'accepted' ? 'Accepted' : st === 'rejected' ? 'Rejected' : 'Your decision',
       note: st === 'accepted' ? (o.decision?.by === 'auto' ? 'Auto after 48 h' : 'By you') : st === 'rejected' ? 'Refund + bond paid' : st === 'delivered' ? 'Waiting on you' : '48 h to decide',
       cls: st === 'accepted' ? 'done' : st === 'rejected' ? 'bad' : st === 'delivered' ? 'now' : '',
@@ -237,15 +237,16 @@ const Tx = ({ cfg, hash, children }: { cfg: EscrowCfg | null; hash?: string; chi
 function MoneyTrail({ o, receipt, cfg }: { o: Order; receipt: Receipt[]; cfg: EscrowCfg | null }) {
   const q = o.quote, e = o.escrow, p = o.payment, st = o.status;
   const settled = receipt.filter((r) => r.settledTx).length;
-  const paidIn = p && p.mode !== 'promo';
+  const paidIn = p && p.mode !== 'promo' && p.mode !== 'sample';
   const end: { h: ReactNode; s?: ReactNode; on: boolean } =
     st === 'accepted' ? { h: paidIn ? 'Released to Syncly’s vault' : 'Accepted', s: e?.closeTx ? <Tx cfg={cfg} hash={e.closeTx}>Released</Tx> : o.decision?.by === 'auto' ? 'After 48 h of silence' : 'By you', on: true }
     : st === 'rejected' || (st === 'failed' && o.refund) ? { h: o.refund ? 'Refunded to you, plus the bond' : 'Rejected', s: o.refund?.tx ? <Tx cfg={cfg} hash={o.refund.tx}>Refund</Tx> : undefined, on: true }
     : st === 'expired' ? { h: 'The quote expired', s: 'Nothing was taken', on: true }
+    : o.sample ? { h: 'A sample', s: `${o.sample.for} hasn’t ordered; nobody was charged`, on: !!o.deliveredAt }
     : { h: 'Your decision', s: paidIn ? 'The money moves only when you accept, or after 48 h of silence' : 'Tell the team if it was good', on: false };
   const steps: { h: ReactNode; s?: ReactNode; on: boolean }[] = [
-    { h: q.promo ? 'The CFO quoted it free' : `The CFO quoted ${usd(q.priceUsd)} USDC`, s: q.promo ? 'Paid from its promo budget for first jobs' : <>{q.bondUsd > 0 ? `and backed its quote with a ${usd(q.bondUsd)} USDC bond` : 'with no bond on this one'}{e?.openTx && <> · <Tx cfg={cfg} hash={e.openTx}>Escrow opened</Tx></>}</>, on: true },
-    { h: !p ? 'Waiting for payment' : p.mode === 'promo' ? 'Nothing for you to pay' : p.mode === 'simulated' ? 'Paid into a demo escrow' : 'You paid into escrow on Arc', s: e?.fundTx ? <Tx cfg={cfg} hash={e.fundTx}>Funded</Tx> : paidIn ? 'Held by the contract, not by Syncly' : undefined, on: !!p },
+    { h: o.sample ? 'Syncly made it as a sample' : q.promo ? 'The CFO quoted it free' : `The CFO quoted ${usd(q.priceUsd)} USDC`, s: o.sample ? `To show ${o.sample.for} what the team can do` : q.promo ? 'Paid from its promo budget for first jobs' : <>{q.bondUsd > 0 ? `and backed its quote with a ${usd(q.bondUsd)} USDC bond` : 'with no bond on this one'}{e?.openTx && <> · <Tx cfg={cfg} hash={e.openTx}>Escrow opened</Tx></>}</>, on: true },
+    { h: !p ? 'Waiting for payment' : p.mode === 'sample' ? 'Syncly paid for it' : p.mode === 'promo' ? 'Nothing for you to pay' : p.mode === 'simulated' ? 'Paid into a demo escrow' : 'You paid into escrow on Arc', s: e?.fundTx ? <Tx cfg={cfg} hash={e.fundTx}>Funded</Tx> : paidIn ? 'Held by the contract, not by Syncly' : undefined, on: !!p },
     { h: `The team bought ${receipt.length} tool${receipt.length === 1 ? '' : 's'}`, s: receipt.length ? `${settled} settled on Arc so far, each paid from the agent’s own wallet` : 'Each agent pays per call from its own wallet', on: receipt.length > 0 },
     e ? { h: 'The delivery was sealed on Arc', s: e.submitTx ? <Tx cfg={cfg} hash={e.submitTx}>Fingerprint sealed</Tx> : 'Its hash goes on-chain before you decide', on: !!e.submitTx }
       : { h: 'Delivered', s: o.deliveredAt ? timeAgo(o.deliveredAt) : undefined, on: !!o.deliveredAt },
@@ -427,9 +428,9 @@ export default function Job({ id }: { id: string }) {
         <div className="jobhead">
           <div>
             <h1 className="h2">{title}</h1>
-            <div className="meta">Ordered {timeAgo(o.createdAt)} by {o.email}{o.demo && ' · demo mode: no real money moved'}</div>
+            <div className="meta">{o.sample ? <>A sample Syncly made {timeAgo(o.createdAt)} for {o.sample.for}, to show what the team can do. They haven’t ordered it; Syncly paid for the tools.</> : <>Ordered {timeAgo(o.createdAt)} by {o.email}{o.demo && ' · demo mode: no real money moved'}</>}</div>
           </div>
-          <span className={`badge ${o.status}`}><span className="dot" />{o.status === 'queued' ? 'starting' : o.status === 'held' ? 'final check' : o.status}</span>
+          <span className={`badge ${o.status}`}><span className="dot" />{o.sample && ['delivered', 'accepted'].includes(o.status) ? 'sample' : o.status === 'queued' ? 'starting' : o.status === 'held' ? 'final check' : o.status}</span>
         </div>
         <Stepper o={o} />
       </div>

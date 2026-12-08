@@ -41,7 +41,7 @@ export type AgentWork = {
 
 /** One agent's record of work, from the live orders (demo and dry runs never count). */
 export function agentWork(role: string): AgentWork {
-  const orders = listOrders().filter((o) => !o.demo && o.payment);
+  const orders = listOrders().filter((o) => !o.demo && !o.sample && o.payment);
   const perJob: number[] = [];
   const vendors = new Set<string>();
   const services = new Set<string>();
