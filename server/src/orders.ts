@@ -26,6 +26,7 @@ import { creditsOf, ownerOf, referralFor, referralLeftUsd, stillValid } from './
 import { jobDir, makePreviews } from './release.ts';
 import { isPrivate } from './private.ts';
 import { blacklisted } from './payees.ts';
+import { grantAccess, revokeAccess, sealDelivery, sealedCommitment, type Sealed } from './walrus.ts';
 
 export type OrderStatus = 'quoted' | 'queued' | 'running' | 'held' | 'delivered' | 'revision' | 'accepted' | 'rejected' | 'failed' | 'declined' | 'expired';
 export type Order = {
@@ -75,6 +76,7 @@ export type Order = {
     chargeId?: string; paidAt?: string; paidNgn?: number; fundTx?: Hex; method?: string;
     refund?: { ngn: number; at: string; id?: string; status: string; bondNgn?: number };
   };
+  sealed?: Sealed; // Sealed delivery: originals sealed on Walrus, opened on Sui for the customer once accepted (walrus.ts)
   demo: boolean;
 };
 
@@ -93,7 +95,10 @@ export function saveOrder(o: Order) {
   writeFileSync(file(o.id), JSON.stringify(o, null, 2));
   // The moment a paid job is accepted its files are the customer's: the Messenger sends them.
   if (was !== 'accepted' && o.status === 'accepted' && o.payment?.mode === 'escrow') { const d = jobDir(o); if (d) void emailRelease(o, d); }
-  if (was !== 'delivered' && o.status === 'delivered') makePreviews(o);
+  if (was !== 'delivered' && o.status === 'delivered') { makePreviews(o); sealDelivery(o); }
+  // Sealed on Walrus: accepted → the customer's key is added on Sui; refunded or rejected → taken back.
+  if (was !== 'accepted' && o.status === 'accepted' && o.sealed) void grantAccess(o.id);
+  if (was !== o.status && o.sealed && (o.status === 'rejected' || (o.status === 'failed' && o.refund))) void revokeAccess(o.id);
   // A friend accepted the job they got free with a customer's code: that customer has earned a free job.
   if (was !== 'accepted' && o.status === 'accepted' && o.referral?.kind === 'invited') { const by = ownerOf(o.referral.code); if (by) void emailReferralEarned(by, o, creditsOf(by).left); }
   // A bank statement stays only while the customer may still ask for a revision: gone once they decide, or the order ends.
@@ -426,7 +431,7 @@ function specFor(o: Order, customer: Address) {
 }
 
 const busy = new Set<string>();
-async function locked<T>(id: string, f: () => Promise<T>): Promise<T> {
+export async function locked<T>(id: string, f: () => Promise<T>): Promise<T> {
   while (busy.has(id)) await new Promise((r) => setTimeout(r, 200));
   busy.add(id);
   try { return await f(); } finally { busy.delete(id); }
@@ -524,9 +529,13 @@ export function syncEscrow(orderId: string, tx?: string) {
       o.pendingNote = undefined;
       revise(o, note);
       return getOrder(orderId);
+    } else if (o.status === 'delivered' && c.state === 'Funded' && !e.submitTx && sealedCommitment(o) === undefined) {
+      // the originals are still being sealed on Walrus: submit once they are, so the hash names their blobs
+      sealDelivery(o);
     } else if (o.status === 'delivered' && c.state === 'Funded' && !e.submitTx) {
       const last = readJob(o.runs[o.runs.length - 1]);
-      e.deliverableHash = chain.hashText(last?.deliverable ?? '');
+      const sealed = sealedCommitment(o);
+      e.deliverableHash = chain.hashText((last?.deliverable ?? '') + (sealed ? `\n\n${sealed}` : ''));
       e.submitTx = (await chain.submitJob(e.id, e.deliverableHash)).hash;
       const after = await chain.readEscrow(e.id);
       e.state = after.state;

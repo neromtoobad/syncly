@@ -21,6 +21,7 @@ import { MAX_BYTES, allowUpload, readUpload, saveUpload } from './uploads.ts';
 import { addPhoto, applyPatch, editLinkFor, editorView, previewHtml, publishPatch, rerenderAll, setDomain, slugForHost, sourceBySlug, sourceByToken, undoLast, type SiteSource } from './site/edit.ts';
 import { checkDomain, domainsOn, dropDomain } from './domains.ts';
 import { connectDomain, domainState, domainTick, payForDomain } from './domain-billing.ts';
+import { registerCustomer, sealedView } from './walrus.ts';
 import { PREVIEW, SITE_GONE, SITE_RIBBON, jobDir, previewFile, released, teaser, withdrawn } from './release.ts';
 import { allowStatement, saveStatement, sweepStatements } from './statements.ts';
 import { LINKS, chowdeckHours, readChowdeck, samePhone } from './site/links.ts';
@@ -277,6 +278,7 @@ function view(id: string, c?: any) {
   const refer = mineView ? (() => { const code = issueCode(o.email); return code ? { ...creditsOf(o.email), code } : null; })() : null;
   const whole = { ...o, hold: boss ? o.hold : undefined, refer, privateKey: undefined, customerKey: undefined, keyed: !!o.customerKey, details, email: mask(o.email), runs, live: liveJobs.get(o.id) ?? null, team: [...(findService(o.service)?.team ?? [])], released: open, withdrawn: withdrawn(o), private: !!o.privateKey, unlocked: unlocked(o, c) };
   const own = boss || (!!c && !!o.customerKey && sameSecret(keyOf(c), o.customerKey));
+  (whole as any).sealed = sealedView(o, own);
   const notes = (st: any[] | undefined) => st?.map((x) => ({ ...x, note: hideContacts(String(x.note ?? '')) }));
   const base = own ? whole : {
     ...whole, brief: hideContacts(o.brief), details: hideDetails(o.details),
@@ -310,6 +312,16 @@ app.post('/api/orders/:id/start', async (c) => {
   } catch (e: any) {
     return c.json({ error: e.message }, 400);
   }
+});
+
+// Sealed delivery: the customer's browser registers the Sui key it made for this order (their order key proves who).
+app.post('/api/orders/:id/sui', async (c) => {
+  const o = getOrder(c.req.param('id'));
+  if (!o) return c.json({ error: 'not found' }, 404);
+  if (!isOwner(c) && !(o.customerKey && sameSecret(keyOf(c), o.customerKey))) return c.json({ error: NOT_CUSTOMER }, 403);
+  const { address } = await c.req.json().catch(() => ({}));
+  try { await registerCustomer(o.id, String(address ?? '')); return c.json(shown(c, view(o.id, c))); }
+  catch (e: any) { return c.json({ error: e.message }, 400); }
 });
 
 // Paid jobs: the CFO opens the escrow for the customer's wallet; the browser then approves and funds it.
