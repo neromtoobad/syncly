@@ -10,6 +10,8 @@ In production on Arc mainnet since Sep 28, 2026: 25 jobs for 15 businesses, 232 
 
 ## Built at ETHGlobal Agentic Markets (Dec 2026)
 
+> **Update, Dec 11 2026: ENS is off the live site.** The `/agents` pages, the job that kept each agent's records current, and the checkout's ENS read were removed after the event. The record-writing wallet had run out of gas money. The names and their last records are still on Ethereum ([app.ens.domains/hiresyncly.eth](https://app.ens.domains/hiresyncly.eth)). The pay-with-any-token tab now swaps into USDC on Base and moves it to Arc on a fixed route. The code as judged is at commit [`fba00cc`](https://github.com/neromtoobad/syncly/tree/fba00cc), and the links below point there.
+
 Syncly entered [Agentic Markets](https://ethglobal.com/events/agenticmarkets) in the *Extend Open Source* track. Everything below was added during the event. The tag [`agentic-markets-start`](https://github.com/neromtoobad/syncly/tree/agentic-markets-start) marks the last commit before it, and the full diff is at [agentic-markets-start...main](https://github.com/neromtoobad/syncly/compare/agentic-markets-start...main). The plan we built from is [`docs/agentic-markets/build-plan.md`](docs/agentic-markets/build-plan.md). Event work was committed in batches as each piece was tested, so some commits are seconds apart; the history is not rewritten.
 
 ### For judges: check it in 2 minutes (no wallet needed)
@@ -33,10 +35,10 @@ Syncly entered [Agentic Markets](https://ethglobal.com/events/agenticmarkets) in
 
 ### ENS: every agent is a name
 
-- [**/agents**](https://hiresyncly.site/agents) lists the agents by name, and [**/agent/writer**](https://hiresyncly.site/agent/writer) shows one. Both pages read each name's records straight from ENS in the browser, through ENS's own UniversalResolver (its address is pinned in the page, not taken from our server), and check the ENSIP-28 signature themselves: [`web/src/ens.ts` L86-L132](web/src/ens.ts#L86-L132). The list of names comes from Syncly's API; when a name's `agent-context` isn't on ENS yet, the page says its stats come from Syncly's books.
-- The records each name carries: [`server/src/ens/records.ts` L54-L92](server/src/ens/records.ts#L54-L92). ERC-7930 addresses and the EIP-712 consent: [`server/src/ens/encode.ts`](server/src/ens/encode.ts).
-- The CFO's sync job (diff against ENS, re-sign consents that expire within 30 days, write only what changed, one multicall per agent): [`server/src/ens/sync.ts` L122-L178](server/src/ens/sync.ts#L122-L178).
-- Registration (commit/reveal on ENSv2's ETHRegistrar, a subregistry, 11 subnames each owned by its agent's own address, records, setter roles): [`server/scripts/ens-setup.ts`](server/scripts/ens-setup.ts). Addresses and transactions: [`deployments/ens-mainnet.json`](deployments/ens-mainnet.json).
+- [**/agents**](https://hiresyncly.site/agents) lists the agents by name, and [**/agent/writer**](https://hiresyncly.site/agent/writer) shows one. Both pages read each name's records straight from ENS in the browser, through ENS's own UniversalResolver (its address is pinned in the page, not taken from our server), and check the ENSIP-28 signature themselves: [`web/src/ens.ts` L86-L132](https://github.com/neromtoobad/syncly/blob/fba00cc/web/src/ens.ts#L86-L132). The list of names comes from Syncly's API; when a name's `agent-context` isn't on ENS yet, the page says its stats come from Syncly's books.
+- The records each name carries: [`server/src/ens/records.ts` L54-L92](https://github.com/neromtoobad/syncly/blob/fba00cc/server/src/ens/records.ts#L54-L92). ERC-7930 addresses and the EIP-712 consent: [`server/src/ens/encode.ts`](https://github.com/neromtoobad/syncly/blob/fba00cc/server/src/ens/encode.ts).
+- The CFO's sync job (diff against ENS, re-sign consents that expire within 30 days, write only what changed, one multicall per agent): [`server/src/ens/sync.ts` L122-L178](https://github.com/neromtoobad/syncly/blob/fba00cc/server/src/ens/sync.ts#L122-L178).
+- Registration (commit/reveal on ENSv2's ETHRegistrar, a subregistry, 11 subnames each owned by its agent's own address, records, setter roles): [`server/scripts/ens-setup.ts`](https://github.com/neromtoobad/syncly/blob/fba00cc/server/scripts/ens-setup.ts). Addresses and transactions: [`deployments/ens-mainnet.json`](deployments/ens-mainnet.json).
 
 ### Proof on-chain
 
@@ -60,10 +62,10 @@ Syncly entered [Agentic Markets](https://ethglobal.com/events/agenticmarkets) in
 
 Arc has no Uniswap pools, so a customer holding ETH, cbBTC, DAI or any other token on Base swaps it into USDC with the **Uniswap Trading API**, then the existing CCTP bridge moves the USDC to Arc. The tab is *Any token on Base* in [Get USDC on Arc](https://hiresyncly.site/arc) and in every checkout.
 
-**ENS decides the route.** The tab first reads the payee's ENSIP-31 `payment-preference` from ENS in the browser (`hiresyncly.eth`: USDC on Arc, then USDC on Base) and shows it. The Base entry sets the swap's token out; the first entry sets where the money finishes (Arc → hand the USDC to the CCTP bridge; Base → the swap is the last step). A payee with no token on Base gets no swap. The server still allows only USDC out, so a wrong record can't redirect a payment: [`web/src/components/UniswapPay.tsx` L18-L50](web/src/components/UniswapPay.tsx#L18-L50), [`web/src/ens.ts` `readPaymentPreference`](web/src/ens.ts).
+**ENS decides the route.** The tab first reads the payee's ENSIP-31 `payment-preference` from ENS in the browser (`hiresyncly.eth`: USDC on Arc, then USDC on Base) and shows it. The Base entry sets the swap's token out; the first entry sets where the money finishes (Arc → hand the USDC to the CCTP bridge; Base → the swap is the last step). A payee with no token on Base gets no swap. The server still allows only USDC out, so a wrong record can't redirect a payment: [`web/src/components/UniswapPay.tsx` L18-L50](https://github.com/neromtoobad/syncly/blob/fba00cc/web/src/components/UniswapPay.tsx#L18-L50), [`web/src/ens.ts` `readPaymentPreference`](https://github.com/neromtoobad/syncly/blob/fba00cc/web/src/ens.ts).
 
-- Server proxy (keeps the API key off the page, Base only, token out from the browser but only USDC allowed): [`server/src/uniswap.ts` L38-L77](server/src/uniswap.ts#L38-L77), routes at [`server/src/api.ts` L772-L792](server/src/api.ts#L772-L792).
-- The flow in the customer's wallet (`check_approval` → `quote` → Permit2 signature → `swap` → hand-off to CCTP): [`web/src/uniswap.ts` L63-L112](web/src/uniswap.ts#L63-L112), UI in [`web/src/components/UniswapPay.tsx`](web/src/components/UniswapPay.tsx).
+- Server proxy (keeps the API key off the page, Base only, token out from the browser but only USDC allowed): [`server/src/uniswap.ts` L38-L77](https://github.com/neromtoobad/syncly/blob/fba00cc/server/src/uniswap.ts#L38-L77), routes at [`server/src/api.ts` L772-L792](https://github.com/neromtoobad/syncly/blob/fba00cc/server/src/api.ts#L772-L792).
+- The flow in the customer's wallet (`check_approval` → `quote` → Permit2 signature → `swap` → hand-off to CCTP): [`web/src/uniswap.ts` L63-L112](https://github.com/neromtoobad/syncly/blob/fba00cc/web/src/uniswap.ts#L63-L112), UI in [`web/src/components/UniswapPay.tsx`](https://github.com/neromtoobad/syncly/blob/fba00cc/web/src/components/UniswapPay.tsx).
 - What worked and what didn't: [`FEEDBACK.md`](FEEDBACK.md).
 
 ### How AI was used

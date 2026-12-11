@@ -60,10 +60,10 @@ export async function ensureBase() {
 
 export type Quote = { raw: any; usdcOut: number; gasUsd: number | null; route: string };
 
-/** The token the payee asked for on Base, from its ENS payment-preference; USDC if that record isn't readable. */
+/** USDC on Base: the only token Syncly's swap pays out (the server refuses any other). */
 export const USDC_BASE: Token = { symbol: 'USDC', address: BASE_USDC, decimals: 6 };
 
-/** What the customer would get in `out` (the payee's token on Base) for `amount` of `t`. */
+/** What the customer would get in `out` (USDC on Base) for `amount` of `t`. */
 export async function quoteToUsdc(t: Token, amount: string, who: Address, out: Token = USDC_BASE): Promise<Quote> {
   const q = await api('/quote', { tokenIn: t.address, tokenOut: out.address, amount: parseUnits(amount, t.decimals).toString(), swapper: who });
   const got = q?.quote?.output?.amount ?? q?.quote?.amountOut ?? '0';

@@ -1,8 +1,6 @@
 // Pay with any token: a thin proxy to the Uniswap Trading API, so the API key stays on the server.
 // The customer's own wallet signs and sends everything; we only relay quotes and swap calldata.
-// Scope is narrow on purpose: Base only, and the token out is always Base USDC (fixed here). That
-// matches the second entry of every agent's ENS payment-preference (see ens/records.ts); the checkout
-// does not read that record to choose the token.
+// Scope is narrow on purpose: Base only, and the token out is always Base USDC (fixed here).
 import { getAddress, isAddress } from 'viem';
 
 const API = process.env.UNISWAP_API ?? 'https://trade-api.gateway.uniswap.org/v1';
@@ -40,8 +38,8 @@ export async function checkApproval(b: any) {
   return post('/check_approval', { walletAddress: addr(b.walletAddress, 'wallet'), token: addr(b.token, 'token'), amount: amt(b.amount), chainId: UNI_CHAIN });
 }
 
-// The browser asks for the token the payee's ENS payment-preference names on Base; the server only lets it
-// through if it is one Syncly settles in, so a wrong or hostile record can't turn this into a general swap.
+// The browser names the token out; the server only lets it through if it is one Syncly settles in, so this
+// can't be turned into a general swap.
 const ALLOWED_OUT = new Set([getAddress(UNI_USDC)]);
 
 /** Quote an exact-input swap of the customer's token into the payee's token on Base (USDC). */

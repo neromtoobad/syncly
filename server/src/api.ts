@@ -34,8 +34,6 @@ import { escrowConfig, refreshBondFree } from './escrow.ts';
 import { MODE as CFO_MODE, POLICY as CFO_POLICY, freshSnapshot, reclaimSurplus, startTreasury, teamShortfall, tick as cfoTick } from './cfo/treasury.ts';
 import { decisions as cfoDecisions, verifyLog } from './cfo/log.ts';
 import { tractionReport } from './traction.ts';
-import { agentsView, agentView } from './ens/view.ts';
-import { startEnsSync, syncEns } from './ens/sync.ts';
 import { UNI_CHAIN, UNI_USDC, checkApproval, quote as uniQuote, swap as uniSwap, uniswapEnabled } from './uniswap.ts';
 import { chat, chatLog } from './chat.ts';
 import { approveBill, booksCsv, cancelDoc, confirmBusiness, createBill, createInvoice, desk, getDoc, payConfig, payTick, payWatchlist, publicDoc, registerBusiness, reportFor, syncPaid } from './pay.ts';
@@ -794,16 +792,6 @@ app.get('/api/cfo', async (c) => {
     decisions: log,
   });
 });
-// Agents' ENS identities (ens/): every agent is a subname of hiresyncly.eth whose records the CFO keeps current.
-app.get('/api/agents', async (c) => c.json(await agentsView()));
-app.get('/api/agents/:role', async (c) => {
-  const v = await agentView(c.req.param('role'));
-  return v ? c.json(v) : c.json({ error: 'no such agent' }, 404);
-});
-app.post('/api/agents/sync', async (c) => {
-  if (!isOwner(c)) return c.json({ error: 'owner only' }, 401);
-  return c.json(await syncEns());
-});
 // Pay with any token on Base: the Uniswap Trading API, proxied so the key stays here.
 const uniHits = new Map<string, number[]>();
 const uniAllowed = (c: any) => {
@@ -884,7 +872,6 @@ async function escrowTick() {
 setTimeout(escrowTick, 2000);
 startTreasury();
 startScreening(() => [...payWatchlist(), ...vendorPayees()]);
-startEnsSync();
 setInterval(escrowTick, 15_000);
 // link each live receipt to its on-chain settlement once Circle Gateway has batched it
 const settle = () => void resolveSettlements().then((n) => n && console.log(`settled ${n} receipts on Arc`)).catch(() => {});
