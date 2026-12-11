@@ -42,6 +42,7 @@ import { screeningStatus, startScreening } from './screen.ts';
 import { books, beancount, team } from './books.ts';
 import { resolveSettlements } from './settle.ts';
 import { MAILER, MAIL_FROM, PUBLIC_URL, emailReferralCode, resend } from './mail.ts';
+import { plainNote } from './job.ts';
 
 process.env.OUTLAY_QUIET ??= '1';
 
@@ -267,7 +268,7 @@ function view(id: string, c?: any) {
   // a held job is the owner's until they send it: the customer sees that it's in a final check, never the work
   const hidden = o.status === 'held' && !boss;
   const runs = o.runs.map((r) => readJob(r)).filter(Boolean)
-    .map((r: any) => (boss ? r : { ...r, hold: undefined }))
+    .map((r: any) => (boss ? r : { ...r, hold: undefined, steps: r.steps?.map((x: any) => ({ ...x, note: plainNote(String(x.note ?? '')) })) }))
     .map((r: any) => (hidden ? { ...r, deliverable: '', files: [], steps: r.steps?.map((x: any) => ({ ...x, note: '' })), qa: r.qa ? { verdict: r.qa.verdict, notes: '', model: r.qa.model } : r.qa } : open ? r : { ...r, deliverable: teaser(r.deliverable ?? '', WHAT[o.service] ?? 'work') }));
   const mask = (e: string) => e.replace(/^(.).*(@.*)$/, '$1•••$2');
   const details = o.details && (o.details as any).email && !(c && isOwner(c)) ? { ...o.details, email: mask(String((o.details as any).email)) } : o.details;

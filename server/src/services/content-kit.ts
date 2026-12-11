@@ -22,7 +22,7 @@ import { HOSTS, llm, parseJson, type Msg } from '../tools.ts';
 import { AISA } from '../sellers.ts';
 import { SpendRefused } from '../x402.ts';
 import { dataUri, editImage, ffmpeg, IMAGE_USD } from '../media.ts';
-import { renderPages } from '../browser.ts';
+import { imageToPng, renderPages } from '../browser.ts';
 import { zip } from '../zip.ts';
 import { MAIL_BUDGET_USD, MAIL_HOST } from '../mail.ts';
 import { headsUp, withBrandKit, type BrandKit } from '../brandkit.ts';
@@ -68,7 +68,9 @@ const FRAME: Record<ShotKind, string> = {
 // ---------- small image helpers (ffmpeg, one thread each: several jobs can encode at once)
 
 const T1 = ['-threads', '1'];
-const jpg = (buf: Buffer, vf: string, q = 3) => ffmpeg({ in: buf }, (f, o) => ['-i', f.in, '-vf', `${vf},format=yuvj420p`, '-q:v', String(q), '-frames:v', '1', ...T1, o], 'jpg');
+const jpg1 = (buf: Buffer, vf: string, q: number) => ffmpeg({ in: buf }, (f, o) => ['-i', f.in, '-vf', `${vf},format=yuvj420p`, '-q:v', String(q), '-frames:v', '1', ...T1, o], 'jpg');
+// The bundled ffmpeg (4.1) can't read every picture a website serves (some WebP files): Chromium redraws it as a PNG
+const jpg = (buf: Buffer, vf: string, q = 3) => jpg1(buf, vf, q).catch(async (e) => jpg1(await imageToPng(buf).catch(() => { throw e; }), vf, q));
 export const shrink = (buf: Buffer, max: number, q = 4) => jpg(buf, `scale=w='min(${max},iw)':h='min(${max},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos`, q);
 const coverTo = (buf: Buffer, w: number, h: number) => jpg(buf, `scale=${w}:${h}:force_original_aspect_ratio=increase:flags=lanczos,crop=${w}:${h},setsar=1`, 2);
 const rgba = (buf: Buffer, w: number, h: number) => ffmpeg({ in: buf }, (f, o) => ['-i', f.in, '-vf', `scale=${w}:${h}:flags=area,format=rgba`, '-f', 'rawvideo', '-frames:v', '1', ...T1, o], 'raw');

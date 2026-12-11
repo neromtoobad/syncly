@@ -198,6 +198,25 @@ export async function htmlToPng(html: string, width: number, height: number): Pr
   } finally { await browser.close(); }
 }
 
+/** Any image Chromium can show (WebP with extras, AVIF, GIF, SVG...) redrawn as a PNG, for the picture steps
+ *  when the bundled ffmpeg can't decode the original. Throws if the browser can't read it either. */
+export async function imageToPng(buf: Buffer): Promise<Buffer> {
+  const browser = await launch();
+  try {
+    const page = await guard(await browser.newPage(), { net: 'web' });
+    const b64 = await page.evaluate(async (src: string) => {
+      const im = new Image();
+      im.src = src;
+      await im.decode();
+      const c = document.createElement('canvas');
+      c.width = im.naturalWidth; c.height = im.naturalHeight;
+      c.getContext('2d')!.drawImage(im, 0, 0);
+      return c.toDataURL('image/png').split(',')[1];
+    }, `data:${/^\s*(<\?xml|<svg)/i.test(buf.subarray(0, 256).toString('latin1')) ? 'image/svg+xml' : 'image/png'};base64,${buf.toString('base64')}`);
+    return Buffer.from(b64, 'base64');
+  } finally { await browser.close(); }
+}
+
 /** A multi-page A4 document (each page a `.page` element 210×297 mm) to PDF, plus a PNG of the first page for the
  *  report screen. `overflow` lists the pages whose content runs past the bottom, so the caller can tighten them. */
 export async function htmlToPdf(html: string): Promise<{ pdf: Buffer; pages: Buffer[]; overflow: number[] }> {

@@ -11,6 +11,21 @@ import type { ReceiptLine } from './x402.ts';
 import type { Role } from './wallets.ts';
 import { isPrivate } from './private.ts';
 
+// Error text from a tool (an ffmpeg command line, a server path, a network code) is for the server log, not the
+// customer watching the job: in a step note it becomes one plain reason.
+const TECH = /Command failed|node_modules|\/app\/|\/tmp\/|\bE[A-Z]{3,}\b|Error:|\bat \S+ \(|stderr|exit code|status code \d{3}|HTTP \d{3}|fetch failed|socket hang up|timed? ?out|\bTypeError\b|\bSyntaxError\b|Unexpected token/;
+const reason = (t: string) =>
+  /timed? ?out|ETIMEDOUT/i.test(t) ? 'it took too long'
+  : /ECONN|EAI_AGAIN|ENOTFOUND|fetch failed|socket hang up/i.test(t) ? "couldn't reach it"
+  : /\b(401|403|429)\b/.test(t) ? 'the site turned us away'
+  : /Command failed|ffmpeg/i.test(t) ? "couldn't open the file"
+  : "couldn't read it";
+export function plainNote(note: string): string {
+  if (!TECH.test(note)) return note;
+  const out = note.replace(/\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g, (all, inner: string) => (TECH.test(inner) ? `(${reason(inner)})` : all));
+  return TECH.test(out) ? out.replace(/:?\s*(Command failed|Error:|\bE[A-Z]{3,}\b|fetch failed)[\s\S]*$/, (m) => `: ${reason(m)}`) : out;
+}
+
 export type Policy = { budgetUsd: number; allowHosts: string[] };
 export type StepLog = { at: string; agent: Role; step: string; note: string };
 
@@ -49,8 +64,9 @@ export class Job {
     this.save();
   }
   log(agent: Role, step: string, note = '') {
-    const s = { at: new Date().toISOString(), agent, step, note };
+    const s = { at: new Date().toISOString(), agent, step, note: plainNote(note) };
     this.steps.push(s);
+    // the log keeps the full error; the job page gets the plain note
     if (!this.quiet) console.log(`  ▸ ${agent.padEnd(10)} ${step}${note ? ` · ${note}` : ''}`);
     publish({ type: 'step', orderId: this.orderId, jobId: this.id, data: isPrivate(this.service) ? { ...s, note: '' } : s });
     this.save();
