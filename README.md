@@ -8,6 +8,19 @@ Built for Canteen's **Arc + Walrus Challenge** (Dec 3–10, 2026). Syncly is an 
 
 **Proof:** 3 real jobs paid in test USDC on Arc testnet, 31 files sealed on Walrus with Seal, 31 access grants on Sui after acceptance, and a public Morse receipt for each job. Every transaction is in the table below and in [`evidence/arc-walrus-jobs.json`](evidence/arc-walrus-jobs.json).
 
+## Now live on mainnet (Dec 11)
+
+Sealed delivery now runs on the real Syncly at **[hiresyncly.site](https://hiresyncly.site)**, on **Arc mainnet, Sui mainnet and Walrus mainnet**. **Mainnet video (2:12):** [youtu.be/rQP0wCiSLuk](https://youtu.be/rQP0wCiSLuk), one real paid job filmed from order to opened file.
+
+- **Our own Seal key server.** There is no open mainnet key server for a small team, so Syncly runs the MystenLabs key server, permissioned to the Morse mainnet package: [KeyServer object](https://suiscan.xyz/mainnet/object/0xa6d74967b58267bf388a5bd86b9357af12d2ea9b1f244c5c0a4aa472dd9a2de6).
+- **A real job, 3 USDC on Arc mainnet** (an Ad Campaign, 10 files): [pay](https://explorer.arc.io/tx/0x1ba0fd9914a9a5b7837df1633cd96548735f307306ffd79ccbf9ba31ad5dcace) · [deliver](https://explorer.arc.io/tx/0xb2cb62e445aa866aa0c0ca68a885fb30562f39c99c8a662bbe8f85dea09a7334) · [accept](https://explorer.arc.io/tx/0xa7e9a532738032ea43f3f35891ba9a90ff11b761e3828649c6ea14dacef45224), through the mainnet [JobEscrow](https://explorer.arc.io/address/0xde2ca0c975a1f5789f9b79fe578d43ccf417edbd).
+- **One of its files, `ad-video.mp4`:** [Walrus blob](https://walruscan.com/mainnet/blob/K7A3bOH8EWKuY27NjWPh6YR6EvlK4GDJ3u54_qI4350) · [Sui record](https://suiscan.xyz/mainnet/object/0x6190122432ebaa529ddda337ca23d6bb8b6635997ee95facaae9756c8f4e94d2) · [sealed](https://suiscan.xyz/mainnet/tx/7u68iaFUbjGigwkx9YB7tT9xiJ3oVRaV1a6WwKHV8XrE) · [access given](https://suiscan.xyz/mainnet/tx/Hgwggs38tG7x4Nd5A4BRzPD7eF5uT9vhKufBYXvRJjKU). Before accepting, the key server refused; after, the file opened from Walrus in 3.1 s and its fingerprint matched.
+- **Morse receipt:** [publication 0xfdd00aa6…](https://suiscan.xyz/mainnet/object/0xfdd00aa63b3bd3f052110233e44ee712a9f079eba3c21de60da2c35f9b29205f), entry 0, revised at [delivered](https://suiscan.xyz/mainnet/tx/2oAc4giTyQurN5oKjocxxtnWxZrgiaXESCT11XZ2sz6q) and [accepted](https://suiscan.xyz/mainnet/tx/FZdHCqhkGiqguHMkDFyfk8zFS4iHkHHbSKkmKykMD1aE).
+- **Code:** merged to `main` in [fba00cc](https://github.com/neromtoobad/syncly/commit/fba00cc), "Sealed delivery on Sui mainnet". On mainnet, uploads go through a Walrus upload relay.
+- **Trust, on mainnet:** Syncly runs the only key server, so Syncly could open the files it delivered (it made them). The customer's protection is the escrow, and every grant is public on Sui.
+
+Everything below is the testnet build submitted on Dec 7.
+
 | Before you accept on Arc | After you accept on Arc |
 |---|---|
 | ![The Seal key servers refuse to open the file](docs/arc-walrus/refused.jpg) | ![The same card opens the original video from Walrus](docs/arc-walrus/opened.jpg) |
