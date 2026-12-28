@@ -243,7 +243,11 @@ export async function start(o: Order, mode: 'promo' | 'simulated' | 'escrow', tx
   void run(o);
 }
 
+/** Orders this process has started. The check at boot runs a few seconds after the server opens, so an order paid in between is already running. */
+const startedHere = new Set<string>();
+
 async function run(o: Order) {
+  startedHere.add(o.id);
   const svc = SERVICES[o.service];
   o.status = 'running';
   saveOrder(o);
@@ -363,6 +367,7 @@ function revise(o: Order, note?: string) {
 export function resumeInterrupted() {
   for (const o of listOrders()) {
     if (o.demo !== DRY || !o.payment || !['queued', 'running', 'revision'].includes(o.status)) continue;
+    if (startedHere.has(o.id)) continue; // not cut off: starting it again would do, and pay for, the job twice
     if (o.escrow && Date.now() > Date.parse(o.escrow.deliverBy)) continue;
     console.log(`resuming ${o.id} (${o.service}): the server restarted while it was ${o.status}`);
     o.status = 'queued';
